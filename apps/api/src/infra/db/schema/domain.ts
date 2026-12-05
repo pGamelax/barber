@@ -1,0 +1,322 @@
+/**
+ * Tabelas de domínio da Fase 1 (DATABASE.md §6).
+ *
+ * Recursos que o drizzle-kit não expressa ficam na migration SQL customizada
+ * `0001_security_and_invariants.sql`: papéis/grants, RLS, constraint de exclusão
+ * `appointments_no_overlap`, triggers e funções do schema `app`.
+ */
+import { sql } from "drizzle-orm";
+import {
+  bigint,
+  boolean,
+  char,
+  check,
+  customType,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { users } from "./auth.js";
+
+const citext = customType<{ data: string }>({ dataType: () => "citext" });
+
+const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = timestamp("updated_at", { withTimezone: true })
+  .notNull()
+  .defaultNow()
+  .$onUpdate(() => new Date());
+
+// ---------------------------------------------------------------- enums
+export const orgRole = pgEnum("org_role", ["owner", "manager", "barber"]);
+export const memberStatus = pgEnum("member_status", ["invited", "active", "disabled"]);
+export const organizationStatus = pgEnum("organization_status", ["active", "suspended"]);
+export const appointmentStatus = pgEnum("appointment_status", [
+  "pending",
+  "confirmed",
+  "completed",
+  "cancelled",
+  "no_show",
+]);
+export const appointmentSource = pgEnum("appointment_source", ["marketplace", "direct_link", "manual"]);
+export const paymentMode = pgEnum("payment_mode", ["in_person", "online"]);
+export const subscriptionStatus = pgEnum("subscription_status", [
+  "trialing",
+  "active",
+  "past_due",
+  "canceled",
+  "expired",
+]);
+
+// ---------------------------------------------------------------- plataforma
+export const platformAdmins = pgTable("platform_admins", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id),
+  createdBy: uuid("created_by").references(() => users.id),
+  createdAt,
+});
+
+// ---------------------------------------------------------------- organizações
+export const organizations = pgTable(
+  "organizations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: citext("slug").notNull().unique(),
+    name: text("name").notNull(),
+    description: text("description"),
+    phone: text("phone"),
+    email: text("email"),
+    timezone: text("timezone").notNull().default("America/Sao_Paulo"),
+    addressLine: text("address_line"),
+    addressNumber: text("address_number"),
+    addressComplement: text("address_complement"),
+    district: text("district"),
+    city: text("city"),
+    state: text("state"),
+    postalCode: text("postal_code"),
+    country: char("country", { length: 2 }).notNull().default("BR"),
+    status: organizationStatus("status").notNull().default("active"),
+    isPublished: boolean("is_published").notNull().default(false),
+    bookingSlotIntervalMinutes: smallint("booking_slot_interval_minutes").notNull().default(15),
+    minBookingNoticeMinutes: integer("min_booking_notice_minutes").notNull().default(60),
+    maxBookingDaysAhead: smallint("max_booking_days_ahead").notNull().default(30),
+    cancellationWindowMinutes: integer("cancellation_window_minutes").notNull().default(120),
+    autoConfirmAppointments: boolean("auto_confirm_appointments").notNull().default(true),
+    managersCanManageStaff: boolean("managers_can_manage_staff").notNull().default(true),
+    barbersCanManageOwnAvailability: boolean("barbers_can_manage_own_availability").notNull().default(true),
+    barbersCanBlockTime: boolean("barbers_can_block_time").notNull().default(true),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    check(
+      "organizations_slug_format",
+      sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${t.slug}) between 3 and 60`,
+    ),
+    check("organizations_slot_interval", sql`${t.bookingSlotIntervalMinutes} between 5 and 120`),
+  ],
+);
+
+export const organizationMembers = pgTable(
+  "organization_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    role: orgRole("role").notNull(),
+    status: memberStatus("status").notNull().default("active"),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique("organization_members_org_user_key").on(t.organizationId, t.userId),
+    index("organization_members_active_user_idx")
+      .on(t.userId, t.organizationId)
+      .where(sql`${t.status} = 'active'`),
+  ],
+);
+
+// ---------------------------------------------------------------- equipe e catálogo
+export const barbers = pgTable(
+  "barbers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    /** Nulo enquanto o profissional não tem conta (P-13). */
+    userId: uuid("user_id").references(() => users.id),
+    displayName: text("display_name").notNull(),
+    bio: text("bio"),
+    isActive: boolean("is_active").notNull().default(true),
+    acceptsOnlineBooking: boolean("accepts_online_booking").notNull().default(true),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique("barbers_id_org_key").on(t.id, t.organizationId),
+    unique("barbers_org_user_key").on(t.organizationId, t.userId),
+    index("barbers_org_idx").on(t.organizationId),
+  ],
+);
+
+export const services = pgTable(
+  "services",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    name: text("name").notNull(),
+    description: text("description"),
+    durationMinutes: smallint("duration_minutes").notNull(),
+    bufferAfterMinutes: smallint("buffer_after_minutes").notNull().default(0),
+    priceCents: integer("price_cents").notNull(),
+    currency: char("currency", { length: 3 }).notNull().default("BRL"),
+    isActive: boolean("is_active").notNull().default(true),
+    position: smallint("position").notNull().default(0),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique("services_id_org_key").on(t.id, t.organizationId),
+    index("services_org_idx").on(t.organizationId),
+    check("services_duration", sql`${t.durationMinutes} > 0 and ${t.durationMinutes} % 5 = 0`),
+    check("services_buffer", sql`${t.bufferAfterMinutes} >= 0`),
+    check("services_price", sql`${t.priceCents} >= 0`),
+  ],
+);
+
+// ---------------------------------------------------------------- clientes
+export const customers = pgTable(
+  "customers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    userId: uuid("user_id").references(() => users.id),
+    fullName: text("full_name").notNull(),
+    phone: text("phone"),
+    email: text("email"),
+    internalNotes: text("internal_notes"),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique("customers_id_org_key").on(t.id, t.organizationId),
+    uniqueIndex("customers_org_user_key")
+      .on(t.organizationId, t.userId)
+      .where(sql`${t.userId} is not null`),
+    index("customers_org_phone_idx").on(t.organizationId, t.phone),
+    index("customers_user_idx").on(t.userId),
+  ],
+);
+
+// ---------------------------------------------------------------- agendamentos
+export const appointments = pgTable(
+  "appointments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    barberId: uuid("barber_id").notNull(),
+    customerId: uuid("customer_id").notNull(),
+    status: appointmentStatus("status").notNull().default("pending"),
+    source: appointmentSource("source").notNull(),
+    paymentMode: paymentMode("payment_mode").notNull().default("in_person"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** Fim + buffer: é o intervalo que ocupa a agenda (constraint de exclusão). */
+    blockedUntil: timestamp("blocked_until", { withTimezone: true }).notNull(),
+    totalPriceCents: integer("total_price_cents").notNull(),
+    currency: char("currency", { length: 3 }).notNull().default("BRL"),
+    customerNotes: text("customer_notes"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdBy: uuid("created_by").references(() => users.id),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: uuid("cancelled_by").references(() => users.id),
+    cancellationReason: text("cancellation_reason"),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    unique("appointments_id_org_key").on(t.id, t.organizationId),
+    foreignKey({
+      name: "appointments_barber_fk",
+      columns: [t.barberId, t.organizationId],
+      foreignColumns: [barbers.id, barbers.organizationId],
+    }),
+    foreignKey({
+      name: "appointments_customer_fk",
+      columns: [t.customerId, t.organizationId],
+      foreignColumns: [customers.id, customers.organizationId],
+    }),
+    check("appointments_interval", sql`${t.startsAt} < ${t.endsAt} and ${t.endsAt} <= ${t.blockedUntil}`),
+    check("appointments_price", sql`${t.totalPriceCents} >= 0`),
+    index("appointments_org_starts_idx").on(t.organizationId, t.startsAt),
+    index("appointments_barber_starts_idx").on(t.barberId, t.startsAt),
+    index("appointments_customer_starts_idx").on(t.customerId, t.startsAt.desc()),
+    index("appointments_pending_expires_idx").on(t.expiresAt).where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+// ---------------------------------------------------------------- assinatura (mínimo da Fase 1)
+/**
+ * Fase 1 cria apenas o trial (P-24, P-11). `plans`/`plan_prices` entram na fase de
+ * assinatura; a FK `plan_price_id` será adicionada por migration nessa fase.
+ */
+export const subscriptions = pgTable(
+  "subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    planPriceId: uuid("plan_price_id"),
+    status: subscriptionStatus("status").notNull(),
+    trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+    currentPeriodStart: timestamp("current_period_start", { withTimezone: true }),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    canceledAt: timestamp("canceled_at", { withTimezone: true }),
+    graceUntil: timestamp("grace_until", { withTimezone: true }),
+    createdAt,
+    updatedAt,
+  },
+  (t) => [
+    uniqueIndex("subscriptions_one_current_per_org")
+      .on(t.organizationId)
+      .where(sql`${t.status} in ('trialing', 'active', 'past_due')`),
+  ],
+);
+
+// ---------------------------------------------------------------- infraestrutura da aplicação
+export const outboxEvents = pgTable(
+  "outbox_events",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    organizationId: uuid("organization_id"),
+    eventType: text("event_type").notNull(),
+    payload: jsonb("payload").notNull().default({}),
+    availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+    dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt,
+  },
+  (t) => [
+    index("outbox_events_pending_idx")
+      .on(t.availableAt)
+      .where(sql`${t.dispatchedAt} is null`),
+  ],
+);
+
+export const auditLogs = pgTable(
+  "audit_logs",
+  {
+    id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    organizationId: uuid("organization_id"),
+    actorUserId: uuid("actor_user_id"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id"),
+    metadata: jsonb("metadata").notNull().default({}),
+    ipHash: text("ip_hash"),
+    createdAt,
+  },
+  (t) => [index("audit_logs_org_created_idx").on(t.organizationId, t.createdAt)],
+);

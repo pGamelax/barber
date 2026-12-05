@@ -1,6 +1,7 @@
 # SECURITY — Estratégia de segurança
 
-> Revisão 2 (Fase 0): backend próprio (Fastify + Better Auth + PostgreSQL + Redis + R2).
+> Revisão 2 (Fase 0): backend próprio (Fastify + Better Auth + PostgreSQL + R2).
+> Revisão 3: Redis removido (ADR-028). Rate limit em memória do processo da API (instância única); sessões no PostgreSQL.
 > Segurança e integridade de dados têm prioridade sobre velocidade de implementação.
 
 ## 1. Modelo de ameaças (resumo)
@@ -14,7 +15,7 @@
 | Reserva duplicada / corrida | Constraint de exclusão + transação |
 | Requisição repetida (retry, duplo toque) | `Idempotency-Key` com tabela `idempotency_keys` |
 | Roubo de sessão / CSRF | Cookies `httpOnly`/`Secure`/`SameSite`, verificação de `Origin` em mutações por cookie, sessão no secure store no mobile, revogação |
-| Força bruta e enumeração de contas | Rate limit (Better Auth + `@fastify/rate-limit` em Redis), mensagens genéricas, verificação de e-mail |
+| Força bruta e enumeração de contas | Rate limit (Better Auth + `@fastify/rate-limit` em memória — instância única da API, ADR-028), mensagens genéricas, verificação de e-mail |
 | Comprometimento de conta de SUPER_ADMIN | 2FA obrigatório, sessão recente, auditoria, domínio separado |
 | Falsificação/reentrega de webhook | Assinatura verificada com corpo bruto, eventos únicos, estados que só avançam, consulta ao gateway |
 | Upload malicioso / acesso indevido a arquivos | Chave gerada pelo servidor, URL pré-assinada curta, validação pós-upload, buckets separados |
@@ -25,7 +26,7 @@
 
 ## 2. Autenticação (Better Auth)
 
-- Better Auth roda dentro da API (`/v1/auth/*`), com tabelas no PostgreSQL e cache de sessão em Redis.
+- Better Auth roda dentro da API (`/v1/auth/*`), com tabelas e sessões no PostgreSQL (sem Redis, ADR-028).
 - Métodos: e-mail + senha com verificação de e-mail; Google e Apple (P-16). Hash de senha do Better Auth (scrypt); política mínima de senha validada com Zod.
 - **Mobile:** plugin `@better-auth/expo`; o token de sessão fica em `expo-secure-store` (Keychain/Keystore), nunca em AsyncStorage.
 - **Web/admin:** cookie `httpOnly`, `Secure`, `SameSite=Lax`, prefixo `__Secure-`; API no mesmo site (P-15).
@@ -94,7 +95,6 @@ Regras transversais:
 | `DATABASE_URL` (`barber_app`) | API |
 | `DATABASE_WORKER_URL` (`barber_worker`) | Worker |
 | `DATABASE_MIGRATOR_URL` | Somente job de migrations (CI/CD) |
-| `REDIS_URL` | API e worker |
 | `BETTER_AUTH_SECRET`, credenciais OAuth Google/Apple | API |
 | Tokens R2 (por bucket) | API/worker (arquivos); job de backup (somente bucket de backups) |
 | Chave pública de criptografia de backup | Job de backup (a chave privada fica fora da infraestrutura) |
@@ -104,7 +104,7 @@ Regras transversais:
 - Apps (mobile, web, admin no navegador) recebem apenas URL da API e URL da CDN.
 - Configuração validada com Zod na inicialização; `.env*` ignorados; `.env.example` sem valores.
 - Segredos de produção no gerenciador do provedor de hospedagem/GitHub Environments; varredura de segredos no CI.
-- PostgreSQL e Redis sem exposição pública (rede privada ou allowlist + TLS).
+- PostgreSQL sem exposição pública: na VPS, escuta só na rede interna do Docker; porta 5432 nunca aberta no firewall (ADR-029).
 
 ## 6. Armazenamento (R2)
 
@@ -138,8 +138,8 @@ Regras transversais:
 
 - Imagens Docker não-root, multi-stage, base atualizada; varredura de vulnerabilidades da imagem no CI.
 - Dependências fixadas por lockfile; atualizações de segurança semanais (Dependabot/Renovate).
-- TLS em todas as conexões externas e com PostgreSQL/Redis gerenciados.
-- Redis com senha/ACL, `noeviction`, sem acesso público.
+- TLS em todas as conexões externas (Caddy na VPS).
+- VPS: SSH só com chave, login de root desativado, firewall liberando apenas 22/80/443, atualizações automáticas de segurança (ADR-029).
 - Princípio do menor privilégio em papéis de banco, tokens R2 e permissões de deploy.
 
 ## 11. Testes de segurança obrigatórios

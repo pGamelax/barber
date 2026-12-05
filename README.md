@@ -9,10 +9,11 @@ Plataforma comercial para barbearias composta por:
 
 Monetização: assinatura mensal paga pelas barbearias.
 
+Ordem de lançamento (ADR-030): gestão da barbearia + agenda + link próprio de agendamento primeiro; marketplace e pagamento online depois do lançamento.
+
 ## Status
 
-**Fase atual: FASE 0 — Planejamento (revisão 2, aguardando aprovação).**
-A revisão 2 substitui o Supabase por backend próprio. Nenhum código foi criado. Veja [docs/PROGRESS.md](docs/PROGRESS.md).
+**Fase atual: FASE 1 — Fundação (em andamento).** Veja [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Stack
 
@@ -20,13 +21,13 @@ A revisão 2 substitui o Supabase por backend próprio. Nenhum código foi criad
 |---|---|
 | Mobile | Expo, React Native, TypeScript, Expo Router, TanStack Query, Zustand (somente contexto ativo), React Hook Form, Zod, Expo Notifications |
 | API | Fastify, TypeScript, Zod, Better Auth — monólito modular (processos `api` e `worker`) |
-| Dados | PostgreSQL (PostGIS, btree_gist, RLS como defesa adicional), Drizzle ORM e migrations versionadas |
-| Assíncrono | Redis + BullMQ, outbox transacional |
+| Dados | PostgreSQL 16 (btree_gist, RLS como defesa adicional; PostGIS com o marketplace), Drizzle ORM e migrations versionadas |
+| Assíncrono | pg-boss (fila no próprio PostgreSQL), outbox transacional — sem Redis (ADR-028) |
 | Arquivos | Cloudflare R2 (URLs pré-assinadas, CDN) |
 | Web | Next.js, TypeScript, Tailwind CSS (admin e web pública) |
-| Infra | Docker, GitHub Actions (CI/CD), ambientes dev e prod, backups com PITR + dumps criptografados no R2 |
+| Infra | VPS única com Docker Compose (ADR-029), GitHub Actions (CI/CD, imagens no GHCR), WAL-G + dumps criptografados no R2 |
 
-Regra central: **apps só falam com a API**; nenhum app tem credencial de banco, Redis ou R2.
+Regra central: **apps só falam com a API**; nenhum app tem credencial de banco ou R2.
 
 ## Estrutura do repositório (planejada)
 
@@ -41,7 +42,7 @@ barber/
 │  ├─ shared/       # schemas Zod, enums, códigos de erro, regras puras
 │  └─ api-client/   # cliente HTTP tipado da API
 ├─ infra/
-│  ├─ docker/       # compose de desenvolvimento (PostgreSQL, Redis, MinIO, Mailpit)
+│  ├─ docker/       # compose de desenvolvimento (PostgreSQL, MinIO, Mailpit) e de produção
 │  ├─ postgres/     # papéis de banco
 │  └─ backup/       # dump, criptografia, envio ao R2, teste de restauração
 └─ docs/
@@ -64,9 +65,37 @@ Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Pré-requisitos de desenvolvimento (a partir da Fase 1)
 
 - Node.js LTS (22.x) e pnpm
-- Docker Desktop (WSL2 no Windows) — PostgreSQL, Redis, MinIO e Mailpit locais
+- Docker Desktop (WSL2 no Windows) — PostgreSQL, MinIO e Mailpit locais
 - Conta Expo (EAS) para development builds (push não funciona no Expo Go)
 - Git e conta no GitHub
 - Conta Cloudflare (R2) a partir da Fase 2
 
-Os comandos de setup serão documentados aqui ao final da Fase 1.
+## Desenvolvimento
+
+```bash
+pnpm install
+docker compose -f infra/docker/compose.dev.yml up -d   # PostgreSQL (com papéis e banco), Mailpit, MinIO
+cp apps/api/.env.example apps/api/.env                  # preencha BETTER_AUTH_SECRET (openssl rand -base64 32)
+MIGRATOR_DATABASE_URL=postgres://barber_migrator:migrator@localhost:5432/barber pnpm db:migrate
+pnpm dev:api                                            # http://localhost:3333/health
+```
+
+| Comando | O que faz |
+|---|---|
+| `pnpm check` | typecheck + todos os testes (obrigatório antes de commit) |
+| `pnpm test` | recria o banco `barber_test` do zero, aplica as migrations e roda os testes |
+| `pnpm --filter @barber/api db:generate` | gera migration a partir do schema Drizzle |
+| `pnpm --filter @barber/api exec drizzle-kit generate --custom --name=x` | migration SQL manual (RLS, triggers, constraints) |
+
+Os testes precisam de um PostgreSQL 16 acessível como superusuário (`TEST_SUPERUSER_URL`, padrão `postgres://postgres:postgres@localhost:5432/postgres`, que é o do compose).
+
+### Papéis de banco
+
+| Papel | Quem usa | Observação |
+|---|---|---|
+| `barber_migrator` | `pnpm db:migrate` | dono das tabelas; nunca usado pela API |
+| `barber_app` | API | sem `BYPASSRLS`; sempre via `withDbContext` |
+| `barber_worker` | worker | `BYPASSRLS`, grants mínimos |
+| `barber_definer` | ninguém (NOLOGIN) | dono das funções `SECURITY DEFINER` usadas pela RLS |
+
+Criados por `infra/postgres/init/01-roles.sh` (idempotente).

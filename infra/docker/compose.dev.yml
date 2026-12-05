@@ -1,0 +1,41 @@
+# Ambiente local (ARCHITECTURE §11). Somente desenvolvimento — nunca em produção.
+# Uso: docker compose -f infra/docker/compose.dev.yml up -d
+name: barber-dev
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      BARBER_DB: barber
+      BARBER_MIGRATOR_PASSWORD: migrator
+      BARBER_APP_PASSWORD: app
+      BARBER_WORKER_PASSWORD: worker
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Cria papéis e o banco "barber" na primeira inicialização.
+      - ../postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+
+  # Captura os e-mails enviados em desenvolvimento: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["1025:1025", "8025:8025"]
+
+  # Emula o Cloudflare R2 (P-28): console em http://localhost:9001
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: minio-dev-password
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [miniodata:/data]
+
+volumes:
+  pgdata:
+  miniodata:

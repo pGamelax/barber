@@ -1,6 +1,7 @@
 # ARCHITECTURE
 
 > Revisão 2 (Fase 0): backend próprio em **monólito modular Fastify** substitui o Supabase (ADR-018).
+> Revisão 3: **sem Redis** — fila e tarefas agendadas no PostgreSQL com pg-boss (ADR-028); produção numa **VPS única** com Docker Compose (ADR-029); marketplace depois do lançamento (ADR-030).
 > Objetivo: arquitetura simples o suficiente para um produto em início, sem atalhos que custem caro depois (segurança, integridade de agenda, multi-tenancy, recuperação de dados).
 
 ## 1. Visão geral
@@ -15,11 +16,10 @@ flowchart LR
 
   subgraph Backend["Backend (mesma imagem Docker)"]
     API[API Fastify<br/>módulos + Better Auth]
-    WK[Worker<br/>BullMQ]
+    WK[Worker<br/>pg-boss]
   end
 
-  PG[(PostgreSQL<br/>PostGIS, btree_gist, RLS)]
-  RD[(Redis<br/>filas, sessões, rate limit)]
+  PG[(PostgreSQL<br/>btree_gist, RLS,<br/>filas pg-boss)]
   R2[(Cloudflare R2<br/>arquivos e backups)]
   GW[Gateway de pagamento]
   EXPO[Expo Push]
@@ -28,19 +28,17 @@ flowchart LR
   M & W & A -- HTTPS /v1 --> API
   M & W -- upload/download<br/>URL pré-assinada / CDN --> R2
   API --> PG
-  API --> RD
   API -- pré-assina URLs --> R2
   WK --> PG
-  WK --> RD
   WK --> EXPO & MAIL & GW
   GW -- webhook --> API
 ```
 
 Princípios:
 
-1. **Toda comunicação com o banco passa pela API.** Apps nunca têm credenciais de banco, Redis ou R2. Os arquivos são a única exceção ao "tudo pela API": o upload/download vai direto ao R2, mas apenas com URLs pré-assinadas emitidas pela API após autorização (§6).
-2. **Monólito modular, dois processos:** `api` (HTTP) e `worker` (BullMQ) são o mesmo código e a mesma imagem Docker, iniciados com comandos diferentes. Sem microserviços.
-3. **O PostgreSQL é a fonte da verdade e a última barreira:** constraints (sobreposição de agenda, FKs compostas entre tenants, checks), trigger de transição de estado e RLS como defesa adicional. Redis nunca é fonte da verdade.
+1. **Toda comunicação com o banco passa pela API.** Apps nunca têm credenciais de banco ou R2. Os arquivos são a única exceção ao "tudo pela API": o upload/download vai direto ao R2, mas apenas com URLs pré-assinadas emitidas pela API após autorização (§6).
+2. **Monólito modular, dois processos:** `api` (HTTP) e `worker` (pg-boss) são o mesmo código e a mesma imagem Docker, iniciados com comandos diferentes. Sem microserviços.
+3. **O PostgreSQL é a fonte da verdade e a última barreira:** constraints (sobreposição de agenda, FKs compostas entre tenants, checks), trigger de transição de estado e RLS como defesa adicional. Não há Redis (ADR-028).
 4. **Isolamento em duas camadas:** (a) autorização e escopo por `organization_id` na API; (b) RLS no PostgreSQL com contexto por transação (ADR-021).
 5. **Onde cada regra vive:**
 
@@ -50,7 +48,7 @@ Princípios:
 | Autorização (função na organização, permissões, posse do recurso) | Módulo `authz` + políticas de cada módulo na API |
 | Regras de negócio (disponibilidade, agendamento, pagamentos, assinaturas) | Serviços TypeScript dos módulos |
 | Invariantes que não podem falhar | PostgreSQL: constraints, FKs, trigger de transições, RLS |
-| Trabalho assíncrono e agendado | Worker BullMQ, alimentado por outbox transacional |
+| Trabalho assíncrono e agendado | Worker pg-boss, alimentado por outbox transacional |
 | Validação de entrada/saída | Schemas Zod compartilhados (`packages/shared`), aplicados no Fastify e nos formulários |
 
 ## 2. Estrutura de diretórios (proposta)
@@ -67,8 +65,7 @@ barber/
 │  │  │  ├─ infra/
 │  │  │  │  ├─ db/                       # pool pg, cliente Drizzle, withDbContext (RLS)
 │  │  │  │  │  └─ schema/                # schema Drizzle, um arquivo por módulo
-│  │  │  │  ├─ redis/                    # conexões ioredis
-│  │  │  │  ├─ queue/                    # filas BullMQ, relay do outbox, registro de workers
+│  │  │  │  ├─ queue/                    # pg-boss, relay do outbox, registro de workers
 │  │  │  │  ├─ storage/                  # cliente S3 do R2, pré-assinatura
 │  │  │  │  ├─ mail/                     # adaptador do provedor de e-mail
 │  │  │  │  ├─ push/                     # adaptador Expo Push
@@ -107,7 +104,8 @@ barber/
 │  └─ api-client/                        # cliente HTTP tipado da API, usado por mobile, admin e web
 ├─ infra/
 │  ├─ docker/
-│  │  └─ compose.dev.yml                 # postgres+postgis, redis, minio, mailpit (somente local/CI)
+│  │  ├─ compose.dev.yml                 # postgres, minio, mailpit (somente local)
+│  │  └─ compose.prod.yml                # VPS: caddy, api, worker, postgres, admin, web (ADR-029)
 │  ├─ postgres/init/                     # criação dos papéis de banco (migrator, app, worker)
 │  └─ backup/                            # imagem/scripts de dump lógico, criptografia, envio ao R2, teste de restauração
 ├─ docs/
@@ -141,7 +139,7 @@ barber/
 - Erros no formato `{ "error": { "code": "SLOT_UNAVAILABLE", "message": "..." , "requestId": "..." } }`; códigos estáveis em `packages/shared`; sem stack/SQL para o cliente.
 - `Idempotency-Key` obrigatório em criação de agendamento, pagamento e outras operações não idempotentes (ADR-025).
 - Paginação por cursor. Documentação OpenAPI gerada (`@fastify/swagger`), exposta somente fora de produção.
-- Plugins Fastify: `@fastify/helmet`, `@fastify/cors` (lista explícita de origens), `@fastify/rate-limit` (store Redis), `@fastify/swagger`. Logger pino nativo com redação de campos sensíveis.
+- Plugins Fastify: `@fastify/helmet`, `@fastify/cors` (lista explícita de origens), `@fastify/rate-limit` (memória; instância única), `@fastify/swagger`. Logger pino nativo com redação de campos sensíveis.
 
 ## 4. Autenticação (Better Auth)
 
@@ -151,11 +149,11 @@ Better Auth roda **dentro da API**, montado em `/v1/auth/*`, com adaptador Drizz
 |---|---|
 | Métodos | e-mail + senha (verificação de e-mail obrigatória), Google, Apple (P-16) |
 | IDs | UUID gerado pelo banco (compatível com as FKs do domínio) |
-| Sessões | sessões em banco + cache em Redis (`secondaryStorage`); expiração de 30 dias com renovação deslizante |
+| Sessões | sessões no PostgreSQL (sem `secondaryStorage`); expiração de 30 dias com renovação deslizante |
 | Mobile | plugin `@better-auth/expo`: cookie de sessão guardado em `expo-secure-store` e enviado em cada requisição; esquema do app em `trustedOrigins`; login social via navegador + deep link |
 | Web/admin | cookie `httpOnly`, `Secure`, `SameSite=Lax`; a API é servida no mesmo site (subdomínio `api.` ou rewrite do Next.js), conforme P-15 |
 | 2FA | plugin `twoFactor` (TOTP + códigos de recuperação); **obrigatório** para SUPER_ADMIN |
-| Rate limit | rate limit nativo do Better Auth com armazenamento em Redis nas rotas de login, cadastro e recuperação |
+| Rate limit | rate limit nativo do Better Auth em memória (instância única, ADR-028): login e cadastro 5/min por IP, recuperação 3/min, 2FA 5/min |
 | E-mails | verificação, redefinição de senha e convites pelo provedor de e-mail (P-27), enviados via fila |
 | Exclusão de conta | endpoint próprio: revoga sessões, anonimiza dados pessoais, preserva registros financeiros exigidos por lei |
 
@@ -198,7 +196,9 @@ Fluxo de upload:
 
 Credenciais R2 ficam apenas na API/worker, com tokens restritos por bucket.
 
-## 7. Filas e processamento assíncrono (Redis + BullMQ)
+## 7. Filas e processamento assíncrono (PostgreSQL + pg-boss)
+
+> Revisão 3 (ADR-028): o texto abaixo descreve o desenho com BullMQ; as mesmas filas e regras valem com pg-boss. Diferenças: o relay entrega ao pg-boss (`singletonKey` = id do evento, no lugar de `jobId`); jobs atrasados usam `startAfter`; recorrentes usam `schedule` (cron); não há Redis para configurar nem perder.
 
 ### Outbox transacional
 Enfileirar no Redis dentro de uma transação do PostgreSQL não é atômico. Por isso:
@@ -220,7 +220,7 @@ Resultado: nenhum evento confirmado no banco se perde; nenhum job roda antes do 
 
 - O worker roda em processo separado; a API nunca espera um job.
 - Falhas definitivas vão para estado `failed` do BullMQ, com alerta; reprocessamento manual pelo admin (fase 6).
-- Redis configurado com `maxmemory-policy noeviction` e persistência AOF. Mesmo assim, perda do Redis é recuperável: a reconciliação recria jobs a partir do PostgreSQL.
+- Jobs ficam no mesmo PostgreSQL (schema `pgboss`), cobertos pelos mesmos backups. A reconciliação recria lembretes/expirações a partir do estado dos agendamentos após uma restauração.
 
 ## 8. Banco de dados e migrations
 
@@ -235,6 +235,8 @@ Detalhes em [DATABASE.md](DATABASE.md).
 
 ## 9. Backups e recuperação
 
+> Revisão 3 (ADR-029): na VPS, a camada 1 (PITR) é **WAL-G** com arquivamento contínuo de WAL e base backup diário no R2. As demais camadas continuam.
+
 Metas propostas (P-29): **RPO ≤ 5 min**, **RTO ≤ 2 h** para o PostgreSQL de produção.
 
 | Camada | Como | Retenção |
@@ -246,7 +248,7 @@ Metas propostas (P-29): **RPO ≤ 5 min**, **RTO ≤ 2 h** para o PostgreSQL de 
 
 Procedimentos documentados (runbook na Fase 7): restauração para um ponto no tempo, restauração de dump em novo servidor, troca de `DATABASE_URL`, reprocessamento do outbox e reconciliação de filas após restauração.
 
-Redis não precisa de backup de longo prazo (não é fonte da verdade); R2 de arquivos públicos usa versionamento/retenção conforme custo.
+R2 de arquivos públicos usa versionamento/retenção conforme custo.
 
 ## 10. Apps clientes
 
@@ -269,20 +271,19 @@ Estrutura, navegação por contexto e design system da revisão 1 mantidos. Muda
 
 | Ambiente | Composição |
 |---|---|
-| Local | `infra/docker/compose.dev.yml`: PostgreSQL+PostGIS, Redis, MinIO (emula R2), Mailpit (captura e-mails). API e worker rodam no host com hot reload |
-| dev | Infra hospedada separada (P-17), dados de teste, gateway em sandbox |
-| prod | Infra hospedada (P-17), PITR, backups, monitoramento |
+| Local | `infra/docker/compose.dev.yml`: PostgreSQL, MinIO (emula R2), Mailpit (captura e-mails). API e worker rodam no host com hot reload |
+| prod | VPS Hostinger (ADR-029): Docker Compose com imagens do GHCR, PostgreSQL sem porta pública, WAL-G → R2, monitoramento. Ambiente de homologação separado só quando houver orçamento |
 
 - **Docker:** um `Dockerfile` multi-stage para `apps/api` (imagem não-root, Node LTS, apenas dependências de produção); comandos `api`, `worker` e `migrate`. `infra/backup` tem imagem própria (pg_dump, age, cliente S3).
 - **Variáveis de ambiente** validadas com Zod na inicialização (processo não sobe com configuração inválida). Apps recebem apenas URL da API e URL da CDN.
-- **CI (GitHub Actions)** em PRs: install → lint → typecheck → testes unitários → serviços PostgreSQL/Redis/MinIO → migrations do zero → testes de integração (RLS, concorrência, webhooks, filas) → verificação de sincronia do Drizzle → build da imagem → varredura de segredos.
+- **CI (GitHub Actions)** em PRs: install → lint → typecheck → testes unitários → serviços PostgreSQL/MinIO → migrations do zero → testes de integração (RLS, concorrência, webhooks, filas) → verificação de sincronia do Drizzle → build da imagem → varredura de segredos.
 - **CD:** imagem publicada no GHCR → job `migrate` → deploy de `api` e `worker` (dev automático na `main`; prod com aprovação manual).
 - Builds mobile via EAS (`development`, `preview`, `production`).
 
 ## 12. Observabilidade
 
 - Logs JSON (pino) com `requestId`/`jobId`, sem dados pessoais nem segredos.
-- `/health` (processo vivo) e `/ready` (PostgreSQL e Redis acessíveis).
+- `/health` (processo vivo) e `/ready` (PostgreSQL acessível).
 - Métricas de filas (tamanho, falhas, latência) e alertas: fila parada, falhas repetidas, backup ou teste de restauração falho, erro 5xx elevado.
 - Monitoramento de erros: P-25.
 
@@ -306,7 +307,7 @@ Estrutura, navegação por contexto e design system da revisão 1 mantidos. Muda
 | Nível | Ferramenta | Cobre |
 |---|---|---|
 | Unitário (API e shared) | Vitest | regras puras: disponibilidade, transições, matriz de permissões, cálculos de preço |
-| Integração (API) | Vitest + `app.inject` + PostgreSQL/Redis/MinIO reais (Docker) | rotas, autenticação, autorização, isolamento entre organizações, webhooks, outbox, jobs |
+| Integração (API) | Vitest + `app.inject` + PostgreSQL/MinIO reais | rotas, autenticação, autorização, isolamento entre organizações, webhooks, outbox, jobs |
 | Banco | Vitest + `pg` conectando com o papel `barber_app` | RLS sem contexto (zero linhas), contexto de outra organização, papéis sem `BYPASSRLS`, constraints e triggers |
 | Concorrência | Vitest com N requisições/conexões paralelas | reservas simultâneas: exatamente 1 sucesso; idempotência de criação e de webhooks |
 | Mobile | Jest (`jest-expo`) + React Native Testing Library | hooks, formulários, componentes |
@@ -319,12 +320,13 @@ Mantida da revisão 1 (depende de P-10): base grafite, superfícies neutras quen
 
 ## 16. Custos operacionais
 
+> Revisão 3 (ADR-029): no lançamento o custo de infraestrutura é a VPS que já existe (KVM 1) + R2 (backups e arquivos, provavelmente dentro da faixa gratuita) + Resend (plano gratuito no início) + domínio. A tabela abaixo é a referência para quando migrar para serviços gerenciados.
+
 ### Custos financeiros estimados (lançamento, valores mensais aproximados em USD; confirmar no momento da contratação)
 
 | Item | Faixa | Observação |
 |---|---|---|
 | PostgreSQL gerenciado com PITR | 25–70 | menor instância com PITR e PostGIS |
-| Redis gerenciado com persistência | 10–30 | `noeviction`, AOF |
 | Containers `api` + `worker` (2 ambientes) | 15–60 | |
 | Cloudflare R2 | 0–10 | 10 GB grátis; sem custo de saída |
 | E-mail transacional | 0–20 | conforme P-27 |
@@ -338,7 +340,7 @@ Uma VPS com tudo em Docker reduziria o custo para ~US$ 20–40/mês, mas transfe
 
 ### Custos não financeiros (responsabilidades que eram do Supabase)
 - Segurança da autenticação: configuração, atualizações do Better Auth, rate limit, fluxos de e-mail.
-- Operação de PostgreSQL e Redis: atualizações, conexões, espaço, desempenho.
+- Operação do PostgreSQL: atualizações, conexões, espaço, desempenho.
 - Backups e **testes de restauração periódicos**.
 - Pipeline de deploy, migrations, rollback.
 - Monitoramento, alertas e plantão mínimo.
