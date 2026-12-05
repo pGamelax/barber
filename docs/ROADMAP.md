@@ -1,0 +1,146 @@
+# ROADMAP
+
+> Revisão 2 (Fase 0): backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker).
+
+Cada fase só é concluída quando **todos** os critérios de aceitação forem verificados (testes passando no CI, documentação atualizada). Interface funcionando não é critério suficiente.
+
+---
+
+## FASE 0 — Planejamento ✅ (revisão 2 aguardando aprovação)
+- Arquitetura, estrutura de pastas, autenticação, autorização, filas, armazenamento, backups, custos ([ARCHITECTURE.md](ARCHITECTURE.md))
+- Modelo de dados, RLS e regras de agendamento ([DATABASE.md](DATABASE.md))
+- Estratégia de segurança ([SECURITY.md](SECURITY.md))
+- Decisões e pendências ([DECISIONS.md](DECISIONS.md))
+
+**Aceite:** aprovação da revisão 2 e respostas às decisões bloqueantes da Fase 1 (🔴 em DECISIONS.md).
+
+---
+
+## FASE 1 — Fundação
+
+### 1.1 Repositório e ferramentas
+- `git init`, repositório GitHub, proteção da `main`
+- pnpm workspaces, `tsconfig.base.json`, ESLint (com fronteiras de módulos), Prettier, `.gitignore`, `.env.example`
+- `packages/shared` e `packages/api-client` (estrutura)
+- `infra/docker/compose.dev.yml` (PostgreSQL+PostGIS, Redis, MinIO, Mailpit) e scripts de papéis de banco
+
+### 1.2 API — base
+- Fastify + TypeScript; `config/env.ts` com Zod; logger com redação; request-id; helmet, CORS, rate limit (Redis); tratamento de erros padronizado; `/health` e `/ready`; OpenAPI (fora de produção)
+- Drizzle: conexão, `withDbContext` (transação + contexto RLS), migrator, comandos `api`/`worker`/`migrate`
+- Dockerfile multi-stage, imagem não-root
+
+### 1.3 Banco — fundação
+- Migrations: extensões, papéis e grants, schema `app` com funções de contexto, enums
+- Tabelas: Better Auth (`users`, `sessions`, `accounts`, `verifications`, `two_factors`), `platform_admins`, `organizations`, `organization_members`, `barbers`, `customers`, `files`, `outbox_events`, `idempotency_keys`, `audit_logs`
+- RLS habilitada e forçada nas tabelas de tenant; triggers (último owner, `organization_id` imutável)
+
+### 1.4 Autenticação e autorização
+- Better Auth: e-mail/senha com verificação, redefinição de senha, provedores sociais aprovados (P-16), 2FA, sessões em Redis, plugin Expo
+- Guards `requireSession`, `requireOrgMember`, `requirePlatformAdmin`; matriz de permissões inicial
+- Endpoints: `/v1/me`, contextos do usuário, exclusão de conta; `create_organization` (organização + owner + trial, P-24/P-11)
+- Bootstrap do primeiro SUPER_ADMIN por comando protegido
+
+### 1.5 Filas e arquivos (infraestrutura)
+- Worker BullMQ, relay do outbox, fila `notifications` com envio de e-mail (verificação/redefinição)
+- Cliente R2 (MinIO local), fluxo de upload pré-assinado para avatar e logo, job de limpeza
+
+### 1.6 Mobile (Expo)
+- Expo + Expo Router + TypeScript estrito; EAS `development`
+- Design system: tokens, tema, fontes, componentes base
+- `api-client` + TanStack Query; cliente Better Auth com secure store; tratamento de erros
+- Cadastro, login, verificação de e-mail, recuperação de senha, logout, perfil, exclusão de conta
+- Seletor de contexto ativo (Zustand) e layouts por função
+
+### 1.7 Admin (Next.js)
+- Next.js + Tailwind; login via API; 2FA obrigatório; guard de SUPER_ADMIN; lista somente leitura de organizações
+
+### 1.8 CI e backups (base)
+- CI: lint, typecheck, unitários, serviços PostgreSQL/Redis/MinIO, migrations do zero, integração, sincronia Drizzle, build de imagem, varredura de segredos e de vulnerabilidades
+- `infra/backup`: dump lógico criptografado → R2 (ambiente dev) e workflow de teste de restauração
+
+### Critérios de aceitação
+- [ ] Migrations aplicam do zero sem erro; `drizzle-kit generate` sem diferença pendente
+- [ ] Teste de catálogo: toda tabela de tenant com RLS habilitada e forçada; `barber_app` sem `BYPASSRLS` e sem posse de tabelas
+- [ ] Sem contexto RLS → zero linhas; contexto da org A não lê/escreve a org B (banco e API)
+- [ ] Guards: `401`/`403`/`404` corretos por tabela de casos; admin nega usuário comum, sem 2FA e sessão antiga
+- [ ] Último owner não pode ser removido; `organization_id` imutável
+- [ ] Outbox: evento confirmado é entregue ao BullMQ exatamente uma vez por `jobId`; rollback não gera job
+- [ ] Upload pré-assinado: tipo/tamanho inválido rejeitado; chave definida pelo servidor
+- [ ] Rate limit ativo nas rotas de autenticação
+- [ ] Usuário com múltiplos vínculos vê os contextos corretos no app
+- [ ] Cadastro/login/logout/exclusão de conta em Android e iOS (development build)
+- [ ] Backup de dev gerado, criptografado e restaurado com sucesso pelo workflow
+- [ ] Nenhuma credencial de banco/Redis/R2 nos apps (verificado no CI)
+- [ ] CI verde; README com setup local; PROGRESS atualizado
+
+---
+
+## FASE 2 — Gestão das barbearias
+- Onboarding do estabelecimento: dados, endereço, localização (P-09), slug, logo/fotos (R2), fuso
+- Convites (e-mail via fila), gestão de funcionários, perfis de barbeiros
+- Serviços e barbeiro ↔ serviço
+- Funcionamento, jornadas, exceções e bloqueios
+- Configurações de agendamento e flags de permissão (P-19)
+- Limites do plano (`max_barbers`) no serviço e no banco
+
+**Aceite:** testes de autorização por função e flag; isolamento das novas tabelas; sobreposição de faixas de horário rejeitada pelo banco; convite expira e é de uso único; MANAGER não executa operações exclusivas do OWNER; testes de formulários.
+
+---
+
+## FASE 3 — Marketplace
+- `/v1/public/organizations` (texto, distância PostGIS, avaliação, serviços), paginação por cursor
+- `/v1/public/organizations/:slug` e página pública no app
+- `apps/web` com `/barbearia/[slug]` (SSR/ISR, SEO, Open Graph) — P-14
+- Deep links/universal links; perfis públicos de profissionais; imagens via CDN do R2
+
+**Aceite:** organizações suspensas/não publicadas/sem assinatura nunca aparecem (API e RLS de escopo `public`); respostas sem campos privados (testes de schema); busca geográfica usa índice (EXPLAIN); rate limit nas rotas públicas.
+
+---
+
+## FASE 4 — Agendamentos
+- Função pura de disponibilidade + endpoint de slots
+- Criação (com `Idempotency-Key`), cancelamento, remarcação, transições de status
+- Fluxo do cliente (marketplace e link direto) e cadastro manual pela equipe
+- Agendas diária/semanal (profissional e geral), detalhes, histórico
+- Jobs: expiração de pendentes, lembretes, reconciliação
+
+**Aceite:**
+- [ ] Concorrência: N requisições simultâneas para o mesmo barbeiro/horário → exatamente 1 sucesso, demais `409 SLOT_UNAVAILABLE`
+- [ ] Sobreposições parciais rejeitadas; horários adjacentes aceitos; cancelamento libera o horário
+- [ ] Transições válidas aceitas e inválidas rejeitadas por função (API e trigger)
+- [ ] Disponibilidade respeita funcionamento, jornada, intervalos, exceções, antecedência, horizonte e fuso (inclusive DST em fuso de teste)
+- [ ] Preço/duração calculados no servidor; mesma `Idempotency-Key` não duplica
+- [ ] Lembrete substituído na remarcação e removido no cancelamento; reconciliação recria jobs após limpeza do Redis
+- [ ] Origem registrada corretamente
+
+---
+
+## FASE 5 — Financeiro
+- `PaymentGateway` + provedor aprovado (P-01/P-02); intenção de pagamento; webhooks; estornos
+- Planos, preços, assinaturas, faturas, webhooks de assinatura, carência e inadimplência (P-12)
+- Gestão de planos/assinaturas no admin; visão financeira do OWNER; venda da assinatura fora do app iOS (P-03)
+
+**Aceite:** assinatura de webhook inválida rejeitada; reentrega sem efeito duplicado; eventos fora de ordem não regridem estado; pagamento após expiração tratado; organização inadimplente perde acesso conforme P-12 sem perda de dados; testes no sandbox do provedor.
+
+---
+
+## FASE 6 — Complementos
+- Push (tokens, envio pela fila, lembretes, preferências) e central de notificações
+- Avaliações com moderação
+- Relatórios (agenda, faturamento por período/profissional/serviço)
+- Admin: indicadores globais, histórico de operações, suporte, painel de filas com falhas e reprocessamento
+- Melhorias de UX
+
+**Aceite:** envio assíncrono não bloqueia operações; tokens inválidos desativados; falhas de job visíveis e reprocessáveis; avaliação só após atendimento concluído e uma por agendamento; relatórios conferidos contra dados de teste.
+
+---
+
+## FASE 7 — Produção
+- Infraestrutura de produção (P-17): PostgreSQL com PITR, Redis persistente, containers, domínios, TLS, rede privada
+- Backups de produção, retenção e imutabilidade no R2; **simulação completa de desastre** (restauração para um ponto no tempo e de dump em servidor novo) com tempo medido contra RPO/RTO (P-29)
+- Runbooks: restauração, rollback de deploy e de migration, rotação de segredos, incidentes
+- Revisão de segurança (autorização, RLS, uploads, webhooks, dependências, imagem) e de performance (índices, consultas lentas, pool de conexões, filas)
+- Monitoramento e alertas (P-25); E2E (Playwright; Maestro, P-26)
+- Política de privacidade, termos, assets e textos das lojas, contas de teste; builds EAS de produção; publicação
+
+**Aceite:** checklist de segurança completo; todos os testes verdes; simulação de desastre dentro do RPO/RTO; alertas testados; app aprovado nas duas lojas.
