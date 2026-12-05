@@ -1,16 +1,32 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-05
-**Fase atual:** FASE 0 — Planejamento — **revisão 2 concluída, aguardando aprovação** para iniciar a FASE 1.
+**Fase atual:** FASE 1 — Fundação — **em andamento** (entrega 1 de 4: backend e banco).
 
 ## Histórico
 
 | Data | Evento |
 |---|---|
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
+| 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
+| 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 1 — entrega 1 (backend e banco)
+- [x] Monorepo pnpm (`apps/api`, `packages/shared`), TypeScript estrito, `.env.example`
+- [x] Compose de desenvolvimento (PostgreSQL com papéis, Mailpit, MinIO) e script idempotente de papéis
+- [x] Migrations: extensões; tabelas Better Auth, `platform_admins`, `organizations`, `organization_members`, `barbers`, `services`, `customers`, `appointments`, `subscriptions` (trial), `outbox_events`, `audit_logs`
+- [x] Papéis `barber_migrator` / `barber_app` (NOBYPASSRLS) / `barber_worker` / `barber_definer`; grants mínimos, sem DELETE em tabelas de negócio
+- [x] RLS habilitada e forçada em todas as tabelas de tenant; escopos `tenant`, `self`, `customer`, `public`, `admin`; falha fechada sem contexto
+- [x] Trava de horário duplicado (`appointments_no_overlap`, btree_gist) → `409 SLOT_UNAVAILABLE`
+- [x] Triggers: `organization_id` imutável, último owner, transições de status, fuso IANA válido
+- [x] API Fastify: env validado, erros padronizados com `requestId`, helmet, CORS, rate limit em memória, `/health`, `/ready`
+- [x] Better Auth (e-mail/senha, Google/Apple configuráveis por env, 2FA), sessões no PostgreSQL, rate limit nas rotas de login
+- [x] Guards `requireSession`, `requireOrgMember` (404 para quem não é membro), `requirePlatformAdmin` (2FA + sessão < 12 h)
+- [x] Endpoints: `POST /v1/organizations` (org + owner + trial 14 dias + outbox + auditoria), `GET /v1/orgs/:orgId`, `GET /v1/me`, `GET /v1/me/contexts`, `GET /v1/admin/organizations`
+- [x] CI (GitHub Actions): typecheck, sincronia Drizzle, testes com PostgreSQL real, varredura de credenciais
 
 ### Fase 0 (revisão 2)
 - [x] Nova arquitetura (monólito modular, API como único acesso ao banco) — [ARCHITECTURE.md](ARCHITECTURE.md)
@@ -26,13 +42,21 @@
 
 ## Pendente
 
-- Aprovação da revisão 2.
-- Decisões bloqueantes da Fase 1: **P-13, P-16, P-17 (dev), P-24, P-27, P-28** (e, se possível, P-10, P-11 trial, P-22, P-29).
-- Fases 1–7 ([ROADMAP.md](ROADMAP.md)).
+Restante da Fase 1:
+- **Entrega 2 — worker e e-mail:** worker pg-boss + relay do outbox; Resend (verificação de e-mail, redefinição de senha); exclusão de conta (LGPD); bootstrap do primeiro SUPER_ADMIN; ESLint com fronteiras de módulos; Dockerfile.
+- **Entrega 3 — app mobile:** Expo, design system base, login/cadastro, seletor de contexto.
+- **Entrega 4 — admin e backup:** painel Next.js com 2FA; WAL-G + dump criptografado no R2 e teste de restauração.
+- Uploads no R2 (avatar/logo) passam para a Fase 2, junto do onboarding da barbearia que os usa.
 
 ## Testes realizados
 
-Nenhum — a Fase 0 é exclusivamente de planejamento; não há código.
+50 testes automatizados (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+
+| Arquivo | Cobre |
+|---|---|
+| `apps/api/test/db.rls.test.ts` | catálogo RLS; papéis sem BYPASSRLS; zero linhas sem contexto; org A × org B (leitura, escrita, update, FK composta); escopos self/customer/public; último owner; `organization_id` imutável; transições; fuso |
+| `apps/api/test/appointments.concurrency.test.ts` | 30 reservas simultâneas → 1 sucesso e 29 `SLOT_UNAVAILABLE`; sobreposição parcial; adjacência; buffer; outro barbeiro; cancelamento libera |
+| `apps/api/test/api.test.ts` | cadastro/sessão; hash de senha; criação de barbearia com trial/outbox/auditoria; slug duplicado/reservado; 401/404 entre barbearias; vínculo desativado; contextos; guard de admin (sem 2FA, sessão antiga); rate limit de login |
 
 ## Riscos técnicos
 
@@ -43,14 +67,15 @@ Nenhum — a Fase 0 é exclusivamente de planejamento; não há código.
 | R3 | Consulta feita fora de `withDbContext` ou com o papel errado | Alto | Falha fechada (zero linhas), repositórios recebem contexto obrigatório, lint/revisão, teste de catálogo de papéis |
 | R4 | Responsabilidade própria pela autenticação (antes do Supabase) | Alto | Better Auth mantido atualizado, rate limit, verificação de e-mail, 2FA para admin, testes de fluxo |
 | R5 | Perda de dados / backup que não restaura | Crítico | PITR + dump criptografado no R2 + teste de restauração semanal automatizado + simulação de desastre na Fase 7 |
-| R6 | Jobs perdidos ou executados antes do commit | Alto | Outbox transacional, `jobId` determinístico, handlers idempotentes, reconciliação a partir do PostgreSQL |
-| R7 | Redis indisponível | Médio | API continua respondendo (filas atrasam); outbox acumula e é reenviado; rate limit com fallback em memória |
+| R6 | Jobs perdidos ou executados antes do commit | Alto | Outbox transacional no mesmo PostgreSQL da fila (pg-boss), handlers idempotentes, reconciliação |
+| R7 | ~~Redis indisponível~~ | — | Eliminado: sem Redis (ADR-028) |
 | R8 | Bugs de fuso horário/DST (cálculo agora em TypeScript) | Alto | Função pura com testes de fuso e DST; datas sempre com offset |
 | R9 | Esgotamento de conexões PostgreSQL (uma transação por requisição) | Médio | Pool dimensionado por processo, pooler em modo transação, timeouts de transação |
 | R10 | Webhooks duplicados, fora de ordem ou forjados | Alto | Assinatura sobre corpo bruto, eventos únicos, estados que só avançam, consulta ao gateway |
 | R11 | Uploads abusivos ou maliciosos | Médio | Chave definida pelo servidor, URL curta com tamanho/tipo assinados, verificação pós-upload, limpeza |
 | R12 | Divergência entre schema Drizzle e migrations customizadas | Médio | CI aplica migrations do zero e verifica sincronia; recursos SQL documentados no schema |
-| R13 | Carga operacional para equipe pequena (deploy, banco, filas, alertas) | Alto | Serviços gerenciados (P-17), um único monólito, runbooks, alertas mínimos desde o início |
+| R13 | Carga operacional para equipe pequena (deploy, banco, filas, alertas) | Alto | Sem Redis, um único monólito, imagens prontas no GHCR, runbooks, alertas mínimos desde o início |
+| R19 | VPS única (KVM 1: 1 vCPU, 4 GB) é ponto único de falha e tem pouca memória | Médio | Backup contínuo fora da VPS (WAL-G → R2) com restauração testada; limites de memória por container; gatilhos de upgrade (ADR-029) |
 | R14 | Modelo de recebimento de pagamentos (intermediação financeira) | Alto (regulatório) | Subcontas/split no gateway (P-02); validação jurídica/contábil |
 | R15 | Assinatura vendida no app iOS | Alto (rejeição) | Venda fora do app (P-03) |
 | R16 | Monorepo pnpm + Metro/Expo | Médio | `node-linker=hoisted`, validação no início da Fase 1 |
@@ -61,14 +86,12 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Problemas conhecidos
 
-Nenhum.
+- Verificação de e-mail ainda não é enviada (depende do worker + Resend, entrega 2). Até lá, `REQUIRE_EMAIL_VERIFICATION=false` só em desenvolvimento.
+- `subscriptions.plan_price_id` ainda sem FK: `plans`/`plan_prices` entram na fase de assinatura.
 
-## Próximas tarefas (após aprovação)
+## Próximas tarefas
 
-1. Git/GitHub, monorepo e compose de desenvolvimento (Fase 1.1).
-2. Base da API Fastify, Drizzle e `withDbContext` (1.2).
-3. Migrations de fundação com papéis, RLS e testes de isolamento (1.3).
-4. Better Auth, guards e endpoints de identidade (1.4).
-5. Worker/outbox e uploads R2 (1.5).
-6. App Expo e painel admin (1.6–1.7).
-7. CI e backup de dev com teste de restauração (1.8).
+1. Revisão e merge do PR da entrega 1.
+2. Entrega 2: worker pg-boss + outbox, e-mails via Resend, exclusão de conta, bootstrap de SUPER_ADMIN, ESLint, Dockerfile.
+3. Entrega 3: app Expo.
+4. Entrega 4: admin Next.js e backups.

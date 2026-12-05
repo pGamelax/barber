@@ -1,0 +1,110 @@
+import { and, eq } from "drizzle-orm";
+import type { FastifyRequest } from "fastify";
+import { z } from "zod";
+import type { OrgRole } from "@barber/shared";
+import { withDbContext } from "../infra/db/context.js";
+import { organizationMembers, platformAdmins } from "../infra/db/schema/index.js";
+import { AppError, errors } from "../shared/errors.js";
+import type { AppDeps } from "../app.js";
+import { ErrorCode } from "@barber/shared";
+import { getSessionFromRequest } from "./plugin.js";
+
+export interface Actor {
+  userId: string;
+  email: string;
+  twoFactorEnabled: boolean;
+  sessionCreatedAt: Date;
+}
+
+export interface TenantContext {
+  orgId: string;
+  role: OrgRole;
+}
+
+declare module "fastify" {
+  interface FastifyRequest {
+    actor?: Actor;
+    tenant?: TenantContext;
+  }
+}
+
+/** Sessão de administrador precisa ser recente (ARCHITECTURE §5). */
+export const ADMIN_MAX_SESSION_AGE_MS = 12 * 60 * 60 * 1000;
+
+export function requireActor(request: FastifyRequest): Actor {
+  if (!request.actor) throw errors.unauthenticated();
+  return request.actor;
+}
+
+export function requireTenant(request: FastifyRequest): TenantContext {
+  if (!request.tenant) throw errors.forbidden();
+  return request.tenant;
+}
+
+export function makeGuards(deps: AppDeps) {
+  async function requireSession(request: FastifyRequest): Promise<void> {
+    const result = await getSessionFromRequest(deps.auth, request);
+    if (!result) throw errors.unauthenticated();
+    request.actor = {
+      userId: result.user.id,
+      email: result.user.email,
+      twoFactorEnabled: Boolean((result.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled),
+      sessionCreatedAt: new Date(result.session.createdAt),
+    };
+  }
+
+  const orgIdParam = z.object({ orgId: z.uuid() });
+
+  /**
+   * Vínculo ativo com a organização da rota, lido do banco a cada requisição (ADR-014).
+   * Sem vínculo → 404 (não revela que a organização existe). Função insuficiente → 403.
+   */
+  function requireOrgMember(allowed?: readonly OrgRole[]) {
+    return async (request: FastifyRequest): Promise<void> => {
+      await requireSession(request);
+      const actor = requireActor(request);
+      const parsed = orgIdParam.safeParse(request.params);
+      if (!parsed.success) throw errors.notFound();
+      const { orgId } = parsed.data;
+
+      const member = await withDbContext(deps.db, { scope: "self", userId: actor.userId }, (tx) =>
+        tx
+          .select({ role: organizationMembers.role })
+          .from(organizationMembers)
+          .where(
+            and(
+              eq(organizationMembers.organizationId, orgId),
+              eq(organizationMembers.userId, actor.userId),
+              eq(organizationMembers.status, "active"),
+            ),
+          )
+          .then((rows) => rows[0]),
+      );
+      if (!member) throw errors.notFound();
+      if (allowed && !allowed.includes(member.role)) throw errors.forbidden();
+      request.tenant = { orgId, role: member.role };
+    };
+  }
+
+  /** SUPER_ADMIN: registro em platform_admins + 2FA ativo + sessão com menos de 12 h. */
+  async function requirePlatformAdmin(request: FastifyRequest): Promise<void> {
+    await requireSession(request);
+    const actor = requireActor(request);
+    const admin = await deps.db
+      .select({ userId: platformAdmins.userId })
+      .from(platformAdmins)
+      .where(eq(platformAdmins.userId, actor.userId))
+      .then((rows) => rows[0]);
+    if (!admin) throw errors.notFound();
+    if (!actor.twoFactorEnabled) {
+      throw new AppError(ErrorCode.TWO_FACTOR_REQUIRED, 403, "Ative a verificação em duas etapas");
+    }
+    if (Date.now() - actor.sessionCreatedAt.getTime() > ADMIN_MAX_SESSION_AGE_MS) {
+      throw new AppError(ErrorCode.RECENT_LOGIN_REQUIRED, 403, "Entre novamente para continuar");
+    }
+  }
+
+  return { requireSession, requireOrgMember, requirePlatformAdmin };
+}
+
+export type Guards = ReturnType<typeof makeGuards>;

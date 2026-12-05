@@ -1,12 +1,28 @@
 # ROADMAP
 
-> Revisão 2 (Fase 0): backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker).
+> Revisão 3 (2026-12-05): sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030).
+> Ordem nova: Fundação → Gestão → Agendamentos + link público → Assinatura e notificações → Lançamento → (pós-lançamento) Pagamento online, Marketplace, Avaliações e relatórios.
 
 Cada fase só é concluída quando **todos** os critérios de aceitação forem verificados (testes passando no CI, documentação atualizada). Interface funcionando não é critério suficiente.
 
+| Fase | Entrega | Situação |
+|---|---|---|
+| 0 | Planejamento | ✅ concluída (revisão 3) |
+| 1 | Fundação: monorepo, API, banco, RLS, autenticação, worker, app e admin base | 🔄 em andamento |
+| 2 | Gestão das barbearias | — |
+| 3 | Agendamentos + link público de agendamento (antiga Fase 4 + parte da 3) | — |
+| 4 | Assinatura SaaS (venda pela web) + notificações e lembretes | — |
+| 5 | Lançamento: produção na VPS, backups, lojas (antiga Fase 7) | — |
+| 6 | Pós-lançamento: pagamento online (PIX/cartão) | — |
+| 7 | Pós-lançamento: marketplace (busca, PostGIS), avaliações, relatórios | — |
+
+As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escopo mudou, vale a tabela acima e as notas **[rev. 3]**.
+
+**[rev. 3] Mudanças de escopo da Fase 1:** sem Redis (rate limit em memória, sessões no PostgreSQL); worker com outbox + pg-boss; PostGIS e coluna `location` saem da Fase 1 (entram com o marketplace); a tabela `appointments` com a constraint de exclusão entra já na Fase 1 para que o teste de concorrência proteja o invariante mais crítico desde o início.
+
 ---
 
-## FASE 0 — Planejamento ✅ (revisão 2 aguardando aprovação)
+## FASE 0 — Planejamento ✅
 - Arquitetura, estrutura de pastas, autenticação, autorização, filas, armazenamento, backups, custos ([ARCHITECTURE.md](ARCHITECTURE.md))
 - Modelo de dados, RLS e regras de agendamento ([DATABASE.md](DATABASE.md))
 - Estratégia de segurança ([SECURITY.md](SECURITY.md))
@@ -22,10 +38,10 @@ Cada fase só é concluída quando **todos** os critérios de aceitação forem 
 - `git init`, repositório GitHub, proteção da `main`
 - pnpm workspaces, `tsconfig.base.json`, ESLint (com fronteiras de módulos), Prettier, `.gitignore`, `.env.example`
 - `packages/shared` e `packages/api-client` (estrutura)
-- `infra/docker/compose.dev.yml` (PostgreSQL+PostGIS, Redis, MinIO, Mailpit) e scripts de papéis de banco
+- `infra/docker/compose.dev.yml` (PostgreSQL, MinIO, Mailpit) [rev. 3] e scripts de papéis de banco
 
 ### 1.2 API — base
-- Fastify + TypeScript; `config/env.ts` com Zod; logger com redação; request-id; helmet, CORS, rate limit (Redis); tratamento de erros padronizado; `/health` e `/ready`; OpenAPI (fora de produção)
+- Fastify + TypeScript; `config/env.ts` com Zod; logger com redação; request-id; helmet, CORS, rate limit (memória) [rev. 3]; tratamento de erros padronizado; `/health` e `/ready`; OpenAPI (fora de produção)
 - Drizzle: conexão, `withDbContext` (transação + contexto RLS), migrator, comandos `api`/`worker`/`migrate`
 - Dockerfile multi-stage, imagem não-root
 
@@ -35,13 +51,13 @@ Cada fase só é concluída quando **todos** os critérios de aceitação forem 
 - RLS habilitada e forçada nas tabelas de tenant; triggers (último owner, `organization_id` imutável)
 
 ### 1.4 Autenticação e autorização
-- Better Auth: e-mail/senha com verificação, redefinição de senha, provedores sociais aprovados (P-16), 2FA, sessões em Redis, plugin Expo
+- Better Auth: e-mail/senha com verificação, redefinição de senha, provedores sociais aprovados (P-16), 2FA, sessões no PostgreSQL, plugin Expo [rev. 3]
 - Guards `requireSession`, `requireOrgMember`, `requirePlatformAdmin`; matriz de permissões inicial
 - Endpoints: `/v1/me`, contextos do usuário, exclusão de conta; `create_organization` (organização + owner + trial, P-24/P-11)
 - Bootstrap do primeiro SUPER_ADMIN por comando protegido
 
 ### 1.5 Filas e arquivos (infraestrutura)
-- Worker BullMQ, relay do outbox, fila `notifications` com envio de e-mail (verificação/redefinição)
+- Worker pg-boss [rev. 3], relay do outbox, fila `notifications` com envio de e-mail (verificação/redefinição)
 - Cliente R2 (MinIO local), fluxo de upload pré-assinado para avatar e logo, job de limpeza
 
 ### 1.6 Mobile (Expo)
@@ -55,7 +71,7 @@ Cada fase só é concluída quando **todos** os critérios de aceitação forem 
 - Next.js + Tailwind; login via API; 2FA obrigatório; guard de SUPER_ADMIN; lista somente leitura de organizações
 
 ### 1.8 CI e backups (base)
-- CI: lint, typecheck, unitários, serviços PostgreSQL/Redis/MinIO, migrations do zero, integração, sincronia Drizzle, build de imagem, varredura de segredos e de vulnerabilidades
+- CI: lint, typecheck, unitários, serviços PostgreSQL/MinIO, migrations do zero, integração, sincronia Drizzle, build de imagem, varredura de segredos e de vulnerabilidades
 - `infra/backup`: dump lógico criptografado → R2 (ambiente dev) e workflow de teste de restauração
 
 ### Critérios de aceitação
@@ -64,7 +80,8 @@ Cada fase só é concluída quando **todos** os critérios de aceitação forem 
 - [ ] Sem contexto RLS → zero linhas; contexto da org A não lê/escreve a org B (banco e API)
 - [ ] Guards: `401`/`403`/`404` corretos por tabela de casos; admin nega usuário comum, sem 2FA e sessão antiga
 - [ ] Último owner não pode ser removido; `organization_id` imutável
-- [ ] Outbox: evento confirmado é entregue ao BullMQ exatamente uma vez por `jobId`; rollback não gera job
+- [ ] Outbox: evento confirmado é entregue à fila exatamente uma vez; rollback não gera job [rev. 3]
+- [ ] Concorrência: reservas simultâneas no mesmo barbeiro/horário → exatamente 1 sucesso [rev. 3, antecipado]
 - [ ] Upload pré-assinado: tipo/tamanho inválido rejeitado; chave definida pelo servidor
 - [ ] Rate limit ativo nas rotas de autenticação
 - [ ] Usuário com múltiplos vínculos vê os contextos corretos no app
@@ -110,7 +127,7 @@ Cada fase só é concluída quando **todos** os critérios de aceitação forem 
 - [ ] Transições válidas aceitas e inválidas rejeitadas por função (API e trigger)
 - [ ] Disponibilidade respeita funcionamento, jornada, intervalos, exceções, antecedência, horizonte e fuso (inclusive DST em fuso de teste)
 - [ ] Preço/duração calculados no servidor; mesma `Idempotency-Key` não duplica
-- [ ] Lembrete substituído na remarcação e removido no cancelamento; reconciliação recria jobs após limpeza do Redis
+- [ ] Lembrete substituído na remarcação e removido no cancelamento; reconciliação recria jobs a partir do estado dos agendamentos
 - [ ] Origem registrada corretamente
 
 ---
@@ -136,7 +153,7 @@ Cada fase só é concluída quando **todos** os critérios de aceitação forem 
 ---
 
 ## FASE 7 — Produção
-- Infraestrutura de produção (P-17): PostgreSQL com PITR, Redis persistente, containers, domínios, TLS, rede privada
+- Infraestrutura de produção na VPS (ADR-029): Docker Compose, Caddy/TLS, PostgreSQL sem porta pública, WAL-G → R2, domínios
 - Backups de produção, retenção e imutabilidade no R2; **simulação completa de desastre** (restauração para um ponto no tempo e de dump em servidor novo) com tempo medido contra RPO/RTO (P-29)
 - Runbooks: restauração, rollback de deploy e de migration, rotação de segredos, incidentes
 - Revisão de segurança (autorização, RLS, uploads, webhooks, dependências, imagem) e de performance (índices, consultas lentas, pool de conexões, filas)

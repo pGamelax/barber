@@ -9,6 +9,28 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-028 — Sem Redis: fila e tarefas agendadas no PostgreSQL (pg-boss)
+**Status:** Aprovada (revisão 3, 2026-12-05)
+**Decisão:** remover Redis e BullMQ. O outbox continua (`outbox_events` gravado na transação de negócio); o worker lê eventos pendentes com `FOR UPDATE SKIP LOCKED` e os entrega a filas do **pg-boss** (fila sobre o próprio PostgreSQL, com retentativas, atraso, cron e `singletonKey`). Sessões do Better Auth ficam só no PostgreSQL. Rate limit em memória do processo da API.
+**Justificativa:** o volume previsto (dezenas de lembretes por barbearia por dia) é trivial para o PostgreSQL. Um serviço a menos para operar, monitorar e manter em backup, e ~300–500 MB de RAM liberados na VPS (ADR-029). Como fila e dados ficam no mesmo banco, o próprio job pode ser criado na transação de negócio, eliminando a classe de erro "job sem commit".
+**Quando rever:** mais de uma instância da API (rate limit compartilhado) ou fila na casa de milhares de jobs por minuto. A troca fica isolada em `infra/queue`.
+**Substitui:** ADR-023 (outbox + BullMQ).
+
+### ADR-029 — Hospedagem inicial: VPS única (Hostinger KVM 1) com Docker Compose
+**Status:** Aprovada (revisão 3, 2026-12-05)
+**Decisão:** produção do MVP numa VPS (1 vCPU, 4 GB RAM, 50 GB disco): Caddy (TLS), `api`, `worker`, PostgreSQL 16 e Next.js em Docker Compose. Regras:
+1. **Nenhum build na VPS**: imagens montadas no GitHub Actions e publicadas no GHCR; a VPS só faz `pull`.
+2. PostgreSQL ajustado para ~1 GB (`shared_buffers` 256 MB, `max_connections` 40), sem porta pública.
+3. **Backup fora da VPS**: WAL-G com arquivamento contínuo de WAL + base backup diário no Cloudflare R2 (PITR real, RPO ≈ 1 min), mais o dump lógico criptografado da ADR-026 e o teste semanal de restauração.
+**Gatilhos de mudança:** memória acima de 80% de forma sustentada → upgrade para KVM 2; primeiras barbearias pagantes → avaliar mover o PostgreSQL para serviço gerenciado (troca de `DATABASE_URL`, sem mudança de código).
+**Resolve:** P-17.
+
+### ADR-030 — Ordem do produto: SaaS + link próprio primeiro, marketplace por último
+**Status:** Aprovada (revisão 3, 2026-12-05)
+**Decisão:** o MVP entrega gestão da barbearia, agenda, link público de agendamento (`/barbearia/[slug]`) e o app do cliente. Busca/descoberta de barbearias (marketplace, PostGIS) vai para depois do lançamento. Pagamento no lançamento é **presencial**; pagamento online (PIX/cartão) vem na fase seguinte, mantendo a interface `PaymentGateway` planejada.
+**Justificativa:** marketplace sem oferta é uma tela vazia; o que atrai barbearias é a ferramenta de gestão com link próprio. Reduz meses do caminho até o primeiro cliente pagante.
+**Consequência:** PostGIS sai da Fase 1 (a coluna `location` e a extensão entram junto com a busca). Enum `appointment_source` mantém `marketplace` para não exigir migration futura.
+
 ### ADR-018 — Backend próprio no lugar do Supabase
 **Status:** Aprovada (decisão do responsável pelo produto, revisão 2 da Fase 0)
 **Decisão:** substituir Supabase por Fastify + TypeScript, PostgreSQL, Drizzle ORM, Better Auth, Redis, BullMQ, Cloudflare R2 e Docker. Expo e Next.js mantidos. Toda comunicação dos apps com o banco passa pela API.
@@ -35,7 +57,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 **Decisão:** schema em TypeScript; `drizzle-kit generate` produz SQL versionado; extensões, papéis, grants, RLS, constraints de exclusão, triggers e PostGIS em migrations SQL customizadas na mesma sequência. `push` proibido fora do ambiente local; migrations aplicadas por job dedicado antes do deploy.
 
 ### ADR-023 — Outbox transacional + BullMQ; Redis não é fonte da verdade
-**Status:** Proposta
+**Status:** Substituída por ADR-028
 **Decisão:** eventos gravados em `outbox_events` na transação de negócio; relay publica no BullMQ com `jobId` determinístico; handlers idempotentes; jobs de reconciliação recriam lembretes/expirações a partir do PostgreSQL. Redis com `noeviction` e AOF.
 **Substitui:** ADR-016 (outbox + pg_cron).
 
@@ -81,38 +103,47 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | ADR-007 | Lógica de agendamento em PL/pgSQL (RPC) | ADR-019: serviços TypeScript; banco mantém constraints e trigger de transições |
 | ADR-008 | Leitura pública por RPC do Supabase | ADR-027 + ADR-021: `/v1/public/*` com schemas de resposta e escopo RLS `public` |
 | ADR-010 | Nenhum cliente com service role | ADR-018: apps não têm nenhuma credencial de infraestrutura; só a API acessa o banco |
-| ADR-016 | Outbox + pg_cron | ADR-023 |
-| ADR-017 | Testes com pgTAP e Supabase local | ARCHITECTURE §14: Vitest com PostgreSQL/Redis/MinIO reais em Docker |
+| ADR-016 | Outbox + pg_cron | ADR-023, depois ADR-028 |
+| ADR-023 | Outbox + BullMQ (Redis) | ADR-028: outbox + pg-boss, sem Redis |
+| ADR-017 | Testes com pgTAP e Supabase local | ARCHITECTURE §14: Vitest com PostgreSQL/MinIO reais |
 
 ---
 
-## Parte 2 — Decisões pendentes de aprovação
+## Parte 2 — Decisões do responsável pelo produto
 
-🔴 = bloqueia a Fase 1 · 🟡 = necessária antes da fase indicada.
+🔴 = bloqueia a Fase 1 · 🟡 = necessária antes da fase indicada. Nenhuma decisão bloqueia a Fase 1.
 
-### Novas ou alteradas na revisão 2
+### Aprovadas (2026-12-05)
+
+| ID | Decisão aprovada |
+|---|---|
+| P-13 | Barbeiro pode existir sem conta (`barbers.user_id` nulo), vinculado ao aceitar convite |
+| P-16 | Login por e-mail + senha, Google e Apple |
+| P-17 | VPS Hostinger única com Docker Compose (ADR-029) |
+| P-22 | pt-BR e BRL no lançamento |
+| P-24 | O proprietário cadastra a barbearia pelo app, iniciando em trial |
+| P-11 (trial) | 14 dias de trial; planos e limites ainda pendentes |
+| P-27 | Resend como provedor de e-mail transacional |
+| P-28 | MinIO no ambiente local/CI (sem Redis, ADR-028) |
+| P-10 | Nome e identidade provisórios, sem bloquear o desenvolvimento |
+| P-03 | Assinatura vendida fora do app (web); o app não tem tela de compra de plano |
+
+### Pendentes
 
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
-| P-17 | Hospedagem de API, worker, PostgreSQL e Redis | **PostgreSQL gerenciado com PITR e PostGIS + Redis gerenciado persistente + containers em PaaS**, de preferência com região em São Paulo (latência). Avaliar por custo: AWS (RDS/ElastiCache/ECS em `sa-east-1`, mais caro e complexo), Fly.io (região `gru`, Postgres gerenciado próprio), Railway/Render (simples, sem região no Brasil — validar latência). VPS com Docker Compose é a opção mais barata, mas passa PITR, atualizações e failover para a equipe. | 🔴 Fase 1 (dev) / Fase 7 (prod) |
-| P-27 | Provedor de e-mail transacional | Necessário agora (antes vinha do Supabase) para verificação de e-mail, redefinição de senha e convites. Amazon SES (menor custo) ou Resend (mais simples). | 🔴 Fase 1 |
-| P-28 | MinIO no ambiente local/CI | Sim: emula o R2 sem rede nem credenciais reais; não vai para produção. Alternativa: bucket R2 de desenvolvimento. | 🔴 Fase 1 |
-| P-29 | Metas de recuperação | RPO ≤ 5 min, RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |
+| P-29 | Metas de recuperação | RPO ≤ 5 min (WAL-G entrega ~1 min), RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |
 | P-15 | Domínios | Agora necessário para cookies e CORS: `api.<marca>`, `admin.<marca>`, `<marca>` (web pública), `cdn.<marca>` (R2). Em desenvolvimento, `localhost`. | 🟡 Fase 1 (admin) / Fase 3 |
 | P-30 | Conta Cloudflare | Necessária para R2 e domínio de CDN; recomendável gerenciar o DNS na Cloudflare. | 🟡 Fase 2 |
 
-### Mantidas da revisão 1
+### Pendentes (revisão 1)
 
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
-| P-16 | Métodos de login | E-mail + senha, Google e Apple (obrigatório no iOS quando há login social) | 🔴 Fase 1 |
-| P-13 | Barbeiro sem conta no app | Permitir (`barbers.user_id` nulo); vincular ao aceitar convite | 🔴 Fase 1 |
-| P-24 | Cadastro de barbearia | Self-service pelo app, iniciando em trial | 🔴 Fase 1 |
-| P-10 | Nome, marca e identidade visual | Definir nome/logotipo; aprovar direção visual (ARCHITECTURE §15) | 🟡 Fase 1 |
-| P-11 | Planos, limites e trial | Planos iniciais, limites, trial (ex.: 14 dias) | 🟡 Fase 1 (trial) / 5 |
-| P-22 | Idioma e moeda | pt-BR e BRL no lançamento | 🟡 Fase 1 |
+| P-10 | Nome, marca e identidade visual definitivos | Definir nome/logotipo; aprovar direção visual (ARCHITECTURE §15) | 🟡 antes da Fase 7 |
+| P-11 | Planos e limites | Planos iniciais e limites (trial já aprovado: 14 dias) | 🟡 Fase 5 |
 | P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff`, `barbers_can_manage_own_availability`, `barbers_can_block_time` | 🟡 Fase 2 |
-| P-09 | Geocodificação e mapas | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Fase 2 |
+| P-09 | Geocodificação e mapas | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
 | P-08 | Buffer entre atendimentos | Buffer opcional por serviço (default 0) | 🟡 Fase 2 |
 | P-21 | Dados de clientes visíveis ao barbeiro | Nome, telefone e observações dos clientes com agendamento com ele | 🟡 Fase 2 |
 | P-23 | OWNER ler auditoria da própria organização | Sim, somente leitura | 🟡 Fase 2 |
@@ -124,7 +155,6 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-04 | Cancelamento e estorno | Janela padrão de 2 h, configurável; estorno integral dentro da janela | 🟡 Fase 4/5 |
 | P-01 | Gateway de pagamento | Avaliar Asaas e Mercado Pago (PIX, cartão, split, recorrência); Pagar.me e Stripe como alternativas | 🟡 Fase 5 |
 | P-02 | Quem recebe o pagamento do cliente | A barbearia diretamente (subconta/split); validar com contador/jurídico | 🟡 Fase 5 |
-| P-03 | Canal de venda da assinatura | Fora do app (web), sem compra no iOS, para evitar exigência de In-App Purchase | 🟡 Fase 5 |
 | P-12 | Inadimplência | Carência de 7 dias; depois oculto no marketplace, sem agendamento online, painel somente leitura; dados preservados | 🟡 Fase 5 |
 | P-18 | Preço/duração por profissional | Pós-MVP | Pós-MVP |
 | P-25 | Monitoramento de erros | Sentry (API, worker, apps) | 🟡 Fase 1 (recomendado) / 7 |

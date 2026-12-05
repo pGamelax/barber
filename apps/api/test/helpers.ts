@@ -1,0 +1,104 @@
+import { randomUUID } from "node:crypto";
+import pg from "pg";
+import { testUrls } from "./env.js";
+
+/** Conexão de superusuário: semeia dados ignorando RLS. Nunca usada pelo código da aplicação. */
+export function superuserPool(): pg.Pool {
+  return new pg.Pool({ connectionString: testUrls.superuser, max: 4 });
+}
+
+export function appPool(max = 25): pg.Pool {
+  return new pg.Pool({ connectionString: testUrls.app, max });
+}
+
+let seq = 0;
+const unique = () => `${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+export async function seedUser(su: pg.Pool, overrides: { email?: string; twoFactorEnabled?: boolean } = {}) {
+  const id = randomUUID();
+  await su.query(
+    `insert into users (id, name, email, email_verified, two_factor_enabled) values ($1, $2, $3, true, $4)`,
+    [id, "Usuário Teste", overrides.email ?? `u-${unique()}@teste.dev`, overrides.twoFactorEnabled ?? false],
+  );
+  return id;
+}
+
+export interface SeededOrg {
+  orgId: string;
+  ownerId: string;
+  barberId: string;
+  customerId: string;
+  serviceId: string;
+}
+
+/** Organização completa: owner, barbeiro, serviço, cliente e trial. */
+export async function seedOrg(
+  su: pg.Pool,
+  opts: { published?: boolean; trialEndsAt?: Date; status?: "active" | "suspended" } = {},
+): Promise<SeededOrg> {
+  const ownerId = await seedUser(su);
+  const orgId = randomUUID();
+  await su.query(
+    `insert into organizations (id, slug, name, is_published, status) values ($1, $2, 'Barbearia Teste', $3, $4)`,
+    [orgId, `org-${unique()}`, opts.published ?? false, opts.status ?? "active"],
+  );
+  await su.query(
+    `insert into organization_members (organization_id, user_id, role) values ($1, $2, 'owner')`,
+    [orgId, ownerId],
+  );
+  await su.query(
+    `insert into subscriptions (organization_id, status, trial_ends_at) values ($1, 'trialing', $2)`,
+    [orgId, opts.trialEndsAt ?? new Date(Date.now() + 14 * 864e5)],
+  );
+  const barberId = randomUUID();
+  await su.query(`insert into barbers (id, organization_id, display_name) values ($1, $2, 'Barbeiro')`, [
+    barberId,
+    orgId,
+  ]);
+  const serviceId = randomUUID();
+  await su.query(
+    `insert into services (id, organization_id, name, duration_minutes, price_cents) values ($1, $2, 'Corte', 30, 5000)`,
+    [serviceId, orgId],
+  );
+  const customerId = randomUUID();
+  await su.query(`insert into customers (id, organization_id, full_name) values ($1, $2, 'Cliente')`, [
+    customerId,
+    orgId,
+  ]);
+  // Um agendamento distante no futuro, para que todas as tabelas de tenant tenham linhas.
+  const far = new Date(Date.now() + 365 * 864e5);
+  await su.query(
+    `insert into appointments (organization_id, barber_id, customer_id, source, status, starts_at, ends_at, blocked_until, total_price_cents)
+     values ($1, $2, $3, 'manual', 'confirmed', $4, $5, $5, 5000)`,
+    [orgId, barberId, customerId, far, new Date(far.getTime() + 30 * 6e4)],
+  );
+  return { orgId, ownerId, barberId, customerId, serviceId };
+}
+
+export type Scope = "tenant" | "self" | "customer" | "public" | "admin";
+
+/** Executa SQL como barber_app com contexto RLS, exatamente como withDbContext faz. */
+export async function asApp<T>(
+  pool: pg.Pool,
+  ctx: { scope?: Scope; orgId?: string; userId?: string } | null,
+  fn: (c: pg.PoolClient) => Promise<T>,
+): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    if (ctx) {
+      await client.query(
+        `select set_config('app.user_id', $1, true), set_config('app.org_id', $2, true), set_config('app.scope', $3, true)`,
+        [ctx.userId ?? "", ctx.orgId ?? "", ctx.scope ?? ""],
+      );
+    }
+    const result = await fn(client);
+    await client.query("commit");
+    return result;
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+}

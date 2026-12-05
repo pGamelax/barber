@@ -1,0 +1,68 @@
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { betterAuth } from "better-auth";
+import { twoFactor } from "better-auth/plugins";
+import type { Env } from "../config/env.js";
+import type { Database } from "../infra/db/client.js";
+import * as schema from "../infra/db/schema/index.js";
+
+/**
+ * Better Auth apenas para autenticação (ADR-020): contas, sessões, OAuth, verificação de e-mail,
+ * redefinição de senha e 2FA. Organizações e funções são do domínio.
+ * Sessões no PostgreSQL, sem Redis (ADR-028).
+ */
+export function createAuth(env: Env, db: Database) {
+  const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
+  if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
+    socialProviders.google = { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET };
+  }
+  if (env.APPLE_CLIENT_ID && env.APPLE_CLIENT_SECRET) {
+    socialProviders.apple = { clientId: env.APPLE_CLIENT_ID, clientSecret: env.APPLE_CLIENT_SECRET };
+  }
+
+  return betterAuth({
+    appName: "Barber",
+    baseURL: env.API_PUBLIC_URL,
+    basePath: "/v1/auth",
+    secret: env.BETTER_AUTH_SECRET,
+    trustedOrigins: env.TRUSTED_ORIGINS,
+    database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
+    advanced: {
+      database: { generateId: "uuid" },
+      // A ponte Fastify → Better Auth (plugin.ts) sobrescreve este cabeçalho com o IP visto pelo
+      // Fastify; o valor enviado pelo cliente nunca chega aqui.
+      ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
+    },
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      maxPasswordLength: 128,
+      requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
+      // Envio de e-mail (verificação/redefinição) entra com o worker e o Resend (Fase 1.5).
+    },
+    socialProviders,
+    session: {
+      expiresIn: 60 * 60 * 24 * 30, // 30 dias
+      updateAge: 60 * 60 * 24, // renovação deslizante diária
+    },
+    user: {
+      additionalFields: {
+        phone: { type: "string", required: false },
+      },
+    },
+    rateLimit: {
+      enabled: true,
+      storage: "memory", // instância única da API (ADR-028)
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+        "/sign-up/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 60, max: 3 },
+        "/two-factor/*": { window: 60, max: 5 },
+      },
+    },
+    plugins: [twoFactor({ issuer: "Barber" })],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;

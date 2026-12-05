@@ -1,6 +1,7 @@
 # DATABASE — Modelo de dados inicial
 
 > Revisão 2 (Fase 0): PostgreSQL próprio, acessado **somente** pela API Fastify via Drizzle ORM. Autenticação com tabelas do Better Auth.
+> Revisão 3: `postgis` e `organizations.location` entram com o marketplace (ADR-030); fila pg-boss no schema `pgboss` (ADR-028).
 > Status: **proposta**. As migrations serão escritas a partir da Fase 1, por módulo.
 > Itens dependentes de aprovação: `P-xx` ([DECISIONS.md](DECISIONS.md#parte-2--decisões-pendentes-de-aprovação)).
 
@@ -22,8 +23,9 @@
 | Item | Uso | Fase |
 |---|---|---|
 | `btree_gist` | Constraints de exclusão (uuid `=` + range `&&`) | 1 |
-| `postgis` | `geography(Point, 4326)`, `ST_DWithin`, ordenação por distância | 1 (coluna) / 3 (busca) |
-| `pg_trgm`, `unaccent` | Busca textual | 3 |
+| `postgis` | `geography(Point, 4326)`, `ST_DWithin`, ordenação por distância | Marketplace (ADR-030) |
+| `citext` | `slug` e e-mails sem diferenciar maiúsculas | 1 |
+| `pg_trgm`, `unaccent` | Busca textual | Marketplace |
 | schema `public` | Tabelas da aplicação | 1 |
 | schema `app` | Funções auxiliares de RLS (`app.current_user_id()` etc.) | 1 |
 

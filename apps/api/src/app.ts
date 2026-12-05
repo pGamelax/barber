@@ -1,0 +1,96 @@
+import { randomUUID } from "node:crypto";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
+import {
+  hasZodFastifySchemaValidationErrors,
+  serializerCompiler,
+  validatorCompiler,
+} from "fastify-type-provider-zod";
+import { sql } from "drizzle-orm";
+import type pg from "pg";
+import { ErrorCode, type ApiErrorBody } from "@barber/shared";
+import type { Auth } from "./auth/auth.js";
+import { makeGuards } from "./auth/guards.js";
+import { registerAuthRoutes } from "./auth/plugin.js";
+import type { Env } from "./config/env.js";
+import type { Database } from "./infra/db/client.js";
+import { adminRoutes } from "./modules/admin/routes.js";
+import { identityRoutes } from "./modules/identity/routes.js";
+import { organizationsRoutes } from "./modules/organizations/routes.js";
+import { AppError, mapDatabaseError } from "./shared/errors.js";
+
+export interface AppDeps {
+  env: Env;
+  pool: pg.Pool;
+  db: Database;
+  auth: Auth;
+}
+
+export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger:
+      deps.env.LOG_LEVEL === "silent"
+        ? false
+        : {
+            level: deps.env.LOG_LEVEL,
+            // Nunca registrar credenciais nem dados pessoais (SECURITY.md).
+            redact: ["req.headers.cookie", "req.headers.authorization", "res.headers['set-cookie']"],
+          },
+    genReqId: () => randomUUID(),
+    requestIdHeader: false,
+    // Atrás do Caddy na VPS (ADR-029): confia no X-Forwarded-For do proxy local.
+    trustProxy: deps.env.NODE_ENV === "production" ? "127.0.0.1,::1,172.16.0.0/12" : false,
+    bodyLimit: 256 * 1024,
+  });
+
+  app.setValidatorCompiler(validatorCompiler);
+  app.setSerializerCompiler(serializerCompiler);
+
+  await app.register(helmet);
+  await app.register(cors, {
+    origin: deps.env.TRUSTED_ORIGINS.filter((o) => o.startsWith("http")),
+    credentials: true,
+  });
+  // Rate limit geral em memória (instância única, ADR-028). Rotas de auth têm limites próprios no Better Auth.
+  await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });
+
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    const send = (status: number, code: ErrorCode, message: string, details?: unknown) => {
+      const body: ApiErrorBody = { error: { code, message, requestId: request.id, ...(details ? { details } : {}) } };
+      return reply.status(status).send(body);
+    };
+
+    if (error instanceof AppError) return send(error.statusCode, error.code, error.message, error.details);
+    if (hasZodFastifySchemaValidationErrors(error)) {
+      return send(400, ErrorCode.VALIDATION_ERROR, "Dados inválidos", error.validation);
+    }
+    const dbError = mapDatabaseError(error);
+    if (dbError) return send(dbError.statusCode, dbError.code, dbError.message);
+    if (error.statusCode === 429) return send(429, ErrorCode.RATE_LIMITED, "Muitas requisições, tente novamente em instantes");
+    if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
+      return send(error.statusCode, ErrorCode.VALIDATION_ERROR, error.message);
+    }
+    request.log.error({ err: error }, "erro não tratado");
+    return send(500, ErrorCode.INTERNAL_ERROR, "Erro interno");
+  });
+
+  app.get("/health", async () => ({ status: "ok" }));
+  app.get("/ready", async (_request, reply) => {
+    try {
+      await deps.db.execute(sql`select 1`);
+      return { status: "ready" };
+    } catch {
+      return reply.status(503).send({ status: "unavailable" });
+    }
+  });
+
+  registerAuthRoutes(app, deps.auth);
+  const guards = makeGuards(deps);
+  await app.register(identityRoutes(deps, guards));
+  await app.register(organizationsRoutes(deps, guards));
+  await app.register(adminRoutes(deps, guards));
+
+  return app;
+}
