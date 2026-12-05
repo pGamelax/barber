@@ -1,0 +1,64 @@
+import { z } from "zod";
+import type { MailMessage } from "./types.js";
+
+/**
+ * Templates transacionais em pt-BR (P-22). Os dados chegam pelo outbox e são validados aqui:
+ * um payload inválido é erro permanente (não adianta tentar de novo).
+ */
+const verifyEmail = z.object({ name: z.string(), url: z.url() });
+const resetPassword = z.object({ name: z.string(), url: z.url() });
+
+export const emailJobSchema = z.discriminatedUnion("template", [
+  z.object({ template: z.literal("verify_email"), to: z.email(), data: verifyEmail }),
+  z.object({ template: z.literal("reset_password"), to: z.email(), data: resetPassword }),
+]);
+export type EmailJob = z.infer<typeof emailJobSchema>;
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+
+function layout(appName: string, title: string, paragraphs: string[], cta: { label: string; url: string }): string {
+  const body = paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.5">${p}</p>`).join("");
+  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f1ec;font-family:Arial,Helvetica,sans-serif;color:#1f1d1a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px">
+<tr><td><p style="margin:0 0 24px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">${escapeHtml(appName)}</p>
+<h1 style="margin:0 0 16px;font-size:22px">${escapeHtml(title)}</h1>${body}
+<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#1f1d1a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${escapeHtml(cta.label)}</a></p>
+<p style="margin:0;font-size:12px;color:#6b665e;line-height:1.5">Se o botão não funcionar, copie e cole este endereço no navegador:<br>${escapeHtml(cta.url)}</p>
+</td></tr></table></td></tr></table></body></html>`;
+}
+
+export function renderEmail(job: EmailJob, appName: string): MailMessage {
+  const firstName = job.data.name.split(" ")[0] || job.data.name;
+  switch (job.template) {
+    case "verify_email": {
+      const subject = `Confirme seu e-mail no ${appName}`;
+      const lines = [
+        `Olá, ${escapeHtml(firstName)}!`,
+        "Para ativar sua conta, confirme que este e-mail é seu. O link vale por 1 hora.",
+        "Se você não criou uma conta, pode ignorar esta mensagem.",
+      ];
+      return {
+        to: job.to,
+        subject,
+        html: layout(appName, "Confirme seu e-mail", lines, { label: "Confirmar e-mail", url: job.data.url }),
+        text: `Olá, ${firstName}!\n\nPara ativar sua conta no ${appName}, confirme seu e-mail (link válido por 1 hora):\n${job.data.url}\n\nSe você não criou uma conta, ignore esta mensagem.`,
+      };
+    }
+    case "reset_password": {
+      const subject = `Redefinição de senha no ${appName}`;
+      const lines = [
+        `Olá, ${escapeHtml(firstName)}!`,
+        "Recebemos um pedido para redefinir sua senha. O link vale por 1 hora e só pode ser usado uma vez.",
+        "Se não foi você, ignore esta mensagem: sua senha continua a mesma.",
+      ];
+      return {
+        to: job.to,
+        subject,
+        html: layout(appName, "Redefinir senha", lines, { label: "Criar nova senha", url: job.data.url }),
+        text: `Olá, ${firstName}!\n\nPara criar uma nova senha no ${appName}, use o link abaixo (válido por 1 hora, uso único):\n${job.data.url}\n\nSe não foi você, ignore esta mensagem.`,
+      };
+    }
+  }
+}

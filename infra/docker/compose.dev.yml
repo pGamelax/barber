@@ -21,11 +21,6 @@ services:
       interval: 5s
       retries: 10
 
-  # Captura os e-mails enviados em desenvolvimento: http://localhost:8025
-  mailpit:
-    image: axllent/mailpit:latest
-    ports: ["1025:1025", "8025:8025"]
-
   # Emula o Cloudflare R2 (P-28): console em http://localhost:9001
   minio:
     image: minio/minio:latest

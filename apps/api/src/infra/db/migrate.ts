@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { installQueues } from "../queue/install.js";
 
 export async function runMigrations(connectionString: string): Promise<void> {
   const pool = new pg.Pool({ connectionString, max: 1 });
@@ -15,6 +16,8 @@ export async function runMigrations(connectionString: string): Promise<void> {
   } finally {
     await pool.end();
   }
+  // Schema do pg-boss e filas (ADR-028), também com o papel migrator.
+  await installQueues(connectionString);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

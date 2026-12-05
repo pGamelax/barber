@@ -42,7 +42,7 @@ barber/
 │  ├─ shared/       # schemas Zod, enums, códigos de erro, regras puras
 │  └─ api-client/   # cliente HTTP tipado da API
 ├─ infra/
-│  ├─ docker/       # compose de desenvolvimento (PostgreSQL, MinIO, Mailpit) e de produção
+│  ├─ docker/       # compose de desenvolvimento (PostgreSQL, MinIO) e de produção
 │  ├─ postgres/     # papéis de banco
 │  └─ backup/       # dump, criptografia, envio ao R2, teste de restauração
 └─ docs/
@@ -65,7 +65,7 @@ Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Pré-requisitos de desenvolvimento (a partir da Fase 1)
 
 - Node.js LTS (22.x) e pnpm
-- Docker Desktop (WSL2 no Windows) — PostgreSQL, MinIO e Mailpit locais
+- Docker Desktop (WSL2 no Windows) — PostgreSQL e MinIO locais
 - Conta Expo (EAS) para development builds (push não funciona no Expo Go)
 - Git e conta no GitHub
 - Conta Cloudflare (R2) a partir da Fase 2
@@ -74,15 +74,19 @@ Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```bash
 pnpm install
-docker compose -f infra/docker/compose.dev.yml up -d   # PostgreSQL (com papéis e banco), Mailpit, MinIO
+docker compose -f infra/docker/compose.dev.yml up -d   # PostgreSQL (com papéis e banco) e MinIO
 cp apps/api/.env.example apps/api/.env                  # preencha BETTER_AUTH_SECRET (openssl rand -base64 32)
+cp apps/api/.env.worker.example apps/api/.env.worker
 MIGRATOR_DATABASE_URL=postgres://barber_migrator:migrator@localhost:5432/barber pnpm db:migrate
 pnpm dev:api                                            # http://localhost:3333/health
+pnpm --filter @barber/api worker                        # outbox, e-mails (no log, sem RESEND_API_KEY) e manutenção
 ```
 
 | Comando | O que faz |
 |---|---|
-| `pnpm check` | typecheck + todos os testes (obrigatório antes de commit) |
+| `pnpm check` | lint + typecheck + todos os testes (obrigatório antes de commit) |
+| `MIGRATOR_DATABASE_URL=... pnpm --filter @barber/api admin:grant <email>` | concede SUPER_ADMIN a uma conta existente (ela ainda precisa ativar 2FA) |
+| `docker build -f apps/api/Dockerfile -t barber-api .` | imagem única: `api` (padrão), `worker` e `migrate` |
 | `pnpm test` | recria o banco `barber_test` do zero, aplica as migrations e roda os testes |
 | `pnpm --filter @barber/api db:generate` | gera migration a partir do schema Drizzle |
 | `pnpm --filter @barber/api exec drizzle-kit generate --custom --name=x` | migration SQL manual (RLS, triggers, constraints) |
@@ -99,3 +103,11 @@ Os testes precisam de um PostgreSQL 16 acessível como superusuário (`TEST_SUPE
 | `barber_definer` | ninguém (NOLOGIN) | dono das funções `SECURITY DEFINER` usadas pela RLS |
 
 Criados por `infra/postgres/init/01-roles.sh` (idempotente).
+
+### E-mail (Resend)
+
+1. No Resend, adicione o domínio (testes: `clashdata.pro`) e crie no DNS os registros SPF/DKIM que ele mostrar; espere o status **Verified**.
+2. Crie uma API key com permissão **Sending access** restrita a esse domínio.
+3. No `.env.worker` (nunca no repositório): `RESEND_API_KEY=re_...` e `EMAIL_FROM=Barber <nao-responda@clashdata.pro>`.
+
+Sem a chave, o worker só registra os e-mails no log (útil em desenvolvimento). Em produção ele não sobe sem a chave.

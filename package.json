@@ -8,16 +8,24 @@
   "scripts": {
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "check": "pnpm typecheck && pnpm test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
     "dev:api": "pnpm --filter @barber/api dev",
-    "db:migrate": "pnpm --filter @barber/api db:migrate"
+    "db:migrate": "pnpm --filter @barber/api db:migrate",
+    "lint": "eslint ."
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
     ]
-  }
+  },
+  "dependencies": {
+    "pg-boss": "12.41.0"
+  },
+  "type": "module"
 }
