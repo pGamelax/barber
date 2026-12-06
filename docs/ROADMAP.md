@@ -60,8 +60,8 @@ As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escop
 - Worker pg-boss [rev. 3], relay do outbox, fila `notifications` com envio de e-mail (verificação/redefinição)
 - Cliente R2 (MinIO local), fluxo de upload pré-assinado para avatar e logo, job de limpeza
 
-### 1.6 Mobile (Expo)
-- Expo + Expo Router + TypeScript estrito; EAS `development`
+### 1.6 Mobile (Expo) — iOS, Android e web (ADR-034)
+- Expo + Expo Router + TypeScript estrito; build web verificado no CI; EAS `development`
 - Design system: tokens, tema, fontes, componentes base
 - `api-client` + TanStack Query; cliente Better Auth com secure store; tratamento de erros
 - Cadastro, login, verificação de e-mail, recuperação de senha, logout, perfil, exclusão de conta

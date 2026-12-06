@@ -93,6 +93,24 @@ pnpm --filter @barber/api worker                        # outbox, e-mails (no lo
 
 Os testes precisam de um PostgreSQL 16 acessível como superusuário (`TEST_SUPERUSER_URL`, padrão `postgres://postgres:postgres@localhost:5432/postgres`, que é o do compose).
 
+### App (celular e navegador)
+
+```bash
+cp apps/mobile/.env.example apps/mobile/.env      # EXPO_PUBLIC_API_URL=http://localhost:3333
+pnpm --filter @barber/mobile web                  # abre no navegador: http://localhost:8081
+pnpm --filter @barber/mobile start                # QR code para o app Expo Go / development build
+```
+
+No `apps/api/.env`, `TRUSTED_ORIGINS` precisa incluir `http://localhost:8081` (navegador) e `barber://` (celular).
+No celular físico, use em `EXPO_PUBLIC_API_URL` o IP da sua máquina na rede (ex.: `http://192.168.0.10:3333`).
+
+Teste ponta a ponta da versão web (Chrome real; API, worker e build web rodando):
+
+```bash
+pnpm --filter @barber/mobile build:web && node apps/mobile/e2e/serve-dist.mjs apps/mobile/dist 8081 &
+E2E_DB_URL=postgres://postgres:postgres@localhost:5432/barber pnpm --filter @barber/mobile exec tsx e2e/web-flow.mts
+```
+
 ### Papéis de banco
 
 | Papel | Quem usa | Observação |

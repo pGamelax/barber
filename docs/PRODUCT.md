@@ -15,7 +15,7 @@ Plataforma na qual diversas barbearias cadastram seus estabelecimentos e gerenci
 
 | Produto | Público | Tecnologia |
 |---|---|---|
-| App mobile único | Clientes, barbeiros, gerentes, proprietários | Expo / React Native |
+| App único (iOS, Android **e navegador**) | Clientes, barbeiros, gerentes, proprietários. A gestão da barbearia funciona no celular e no computador (ADR-034) | Expo / React Native (+ react-native-web) |
 | Marketplace | Clientes (app; web pública conforme P-14) | App + Next.js |
 | Painel administrativo | Equipe da plataforma (SUPER_ADMIN) | Next.js |
 
@@ -129,7 +129,7 @@ Confirmação, lembrete, cancelamento, alteração de horário, confirmação de
 
 ## 11. Fora do escopo atual
 
-Itens não definidos na especificação e que **não** serão implementados sem aprovação: painel web para proprietários, programa de fidelidade, venda de produtos, comissões de barbeiros, chat, múltiplas moedas, múltiplos idiomas.
+Itens não definidos na especificação e que **não** serão implementados sem aprovação: site de vendas da plataforma (adiado; a página de assinatura será necessária antes da cobrança, ADR-034), programa de fidelidade, venda de produtos, comissões de barbeiros, chat, múltiplas moedas, múltiplos idiomas.
 
 ## 12. Glossário
 

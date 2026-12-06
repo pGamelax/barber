@@ -1,5 +1,6 @@
 // @ts-check
 import js from "@eslint/js";
+import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
@@ -15,6 +16,18 @@ export default tseslint.config(
       eqeqeq: ["error", "always"],
       "no-console": "off",
     },
+  },
+  {
+    // Arquivos de configuração CommonJS (Metro, Babel).
+    files: ["**/*.config.js", "**/metro.config.js"],
+    ignores: ["eslint.config.js"],
+    languageOptions: { sourceType: "commonjs", globals: globals.node },
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
+  {
+    // Scripts Node (ESM) de teste/infra.
+    files: ["**/*.mjs", "**/e2e/**"],
+    languageOptions: { globals: globals.node },
   },
   {
     // Fronteiras entre módulos (ARCHITECTURE §2): um módulo só importa outro pelo seu index.ts.

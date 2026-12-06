@@ -1,5 +1,6 @@
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth";
+import { expo } from "@better-auth/expo";
 import { twoFactor } from "better-auth/plugins";
 import type { Env } from "../config/env.js";
 import type { Database } from "../infra/db/client.js";
@@ -75,7 +76,8 @@ export function createAuth(env: Env, db: Database) {
         "/two-factor/*": { window: 60, max: 5 },
       },
     },
-    plugins: [twoFactor({ issuer: "Barber" })],
+    // expo(): aceita o app nativo (esquema barber://) e devolve a sessão em cabeçalho para o SecureStore.
+    plugins: [expo(), twoFactor({ issuer: "Barber" })],
   });
 }
 

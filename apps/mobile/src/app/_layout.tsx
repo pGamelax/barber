@@ -1,0 +1,54 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { useRef, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { authClient } from "@/lib/auth-client";
+import { colors } from "@/ui";
+
+export default function RootLayout() {
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } }),
+  );
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style="dark" />
+        <RootNavigator />
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}
+
+/**
+ * Rotas protegidas no cliente (Stack.Protected). A segurança de verdade está na API:
+ * isto só decide qual tela mostrar.
+ */
+function RootNavigator() {
+  const { data: session, isPending } = authClient.useSession();
+  // Só mostra o carregamento na primeira leitura da sessão. Depois disso, recargas da sessão
+  // (login, cadastro, saída) não podem desmontar a navegação, senão a pilha volta ao início.
+  const loadedOnce = useRef(false);
+  if (!isPending) loadedOnce.current = true;
+  if (isPending && !loadedOnce.current) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
+        <ActivityIndicator color={colors.brass} />
+      </View>
+    );
+  }
+  const signedIn = !!session;
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Protected guard={signedIn} redirectTo="/entrar">
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!signedIn} redirectTo="/">
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      {/* Link do e-mail de redefinição: precisa abrir com ou sem sessão. */}
+      <Stack.Screen name="nova-senha" />
+    </Stack>
+  );
+}

@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-05
-**Fase atual:** FASE 1 — Fundação — **em andamento** (entregas 1 e 2 de 4 concluídas).
+**Fase atual:** FASE 1 — Fundação — **em andamento** (entregas 1, 2 e 3 de 4 concluídas).
 
 ## Histórico
 
@@ -10,10 +10,19 @@
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
+| 2026-12-05 | Gestão da barbearia no app Expo, também no navegador; site de vendas adiado (ADR-034) |
+| 2026-12-05 | Fase 1, entrega 3: app Expo (iOS/Android/web), autenticação, seletor de contexto, cadastro de barbearia, conta |
 | 2026-12-05 | Fase 1, entrega 2: worker (pg-boss + outbox), e-mails via Resend, exclusão de conta, bootstrap de admin, ESLint, Dockerfile |
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 1 — entrega 3 (app Expo, celular e navegador)
+- [x] `apps/mobile`: Expo SDK 58, Expo Router (rotas protegidas com `Stack.Protected`), TypeScript estrito, versão web (ADR-034)
+- [x] Design system base: tokens (papel, tinta, latão), tipografia, `Button`, `TextField`, `Card`, `Banner`, `Screen` com layout estreito/largo
+- [x] Better Auth no app: sessão no SecureStore (celular) e cookie httpOnly (navegador); plugin `expo()` na API
+- [x] Telas: entrar, criar conta, confirmar e-mail (reenviar), esqueci a senha, nova senha, seletor de contexto, cadastrar barbearia (endereço gerado do nome), painel da barbearia (casca), área do cliente (casca), minha conta (sair, excluir conta)
+- [x] Teste ponta a ponta da versão web num Chrome real (`e2e/web-flow.mts`), também no CI, com capturas de tela
 
 ### Fase 1 — entrega 2 (worker e e-mail)
 - [x] Worker pg-boss (ADR-028/032): relay do outbox atômico (job criado na mesma transação), filas `email` e `maintenance`, manutenção diária (outbox > 30 dias, sessões e verificações vencidas)
@@ -52,7 +61,6 @@
 ## Pendente
 
 Restante da Fase 1:
-- **Entrega 3 — app mobile:** Expo, design system base, login/cadastro, seletor de contexto.
 - **Entrega 4 — admin e backup:** painel Next.js com 2FA; WAL-G + dump criptografado no R2 e teste de restauração.
 - Uploads no R2 (avatar/logo) passam para a Fase 2, junto do onboarding da barbearia que os usa.
 
@@ -97,12 +105,15 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Problemas conhecidos
 
-- O link de verificação abre a API e redireciona para `callbackURL`; as telas de destino (app/web) chegam nas entregas 3 e 4.
+- Login com Google/Apple ainda sem botão no app (servidor pronto; falta criar as credenciais nos consoles do Google e da Apple).
+- Identificador do app (`pro.clashdata.barber`) e nome "Barber" são provisórios (P-10).
+- Tela de cadastro de barbearia carrega ~550 KB por causa do zod no navegador; otimizar na Fase 2.
+- Testado no navegador (Chrome); no celular, falta rodar num aparelho (Expo Go / development build).
 - Envio real pelo Resend depende do domínio `clashdata.pro` verificado e da API key no `.env.worker` (testes usam um Resend simulado).
 - `subscriptions.plan_price_id` ainda sem FK: `plans`/`plan_prices` entram na fase de assinatura.
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da entrega 2; teste real de envio com `clashdata.pro`.
-2. Entrega 3: app Expo.
+1. Revisão e merge do PR da entrega 3; teste no celular com Expo Go / development build.
+2. Teste real de envio com `clashdata.pro`.
 3. Entrega 4: admin Next.js e backups.
