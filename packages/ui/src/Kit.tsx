@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors, fonts, radius, space } from "./theme";
 import { Text } from "./Text";
+import { useDense } from "./dense";
 
 // ------------------------------------------------------------------ ícones
 
@@ -223,19 +224,20 @@ export function Tag({ children, tone = "neutral", testID }: { children: ReactNod
 
 /** Linha de menu (tela "Mais"): ícone, título, descrição curta e seta. */
 export function MenuRow({ icon, title, hint, onPress, testID, danger }: { icon: IconName; title: string; hint?: string; onPress: () => void; testID?: string; danger?: boolean }) {
+  const dense = useDense();
   return (
     <Pressable
       testID={testID}
       role="button"
       aria-label={title}
       onPress={onPress}
-      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuRow, (pressed || hovered) && { backgroundColor: colors.surfaceRaised }]}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.menuRow, dense && { minHeight: 52, padding: space.md }, (pressed || hovered) && { backgroundColor: colors.surfaceRaised }]}
     >
       <View style={styles.menuIcon}>
         <Icon name={icon} size={20} color={danger ? colors.danger : colors.text} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ fontSize: 16, lineHeight: 22, fontWeight: "600", color: danger ? colors.danger : colors.text }}>{title}</Text>
+        <Text style={{ fontSize: dense ? 15 : 16, lineHeight: 22, fontWeight: "600", color: danger ? colors.danger : colors.text }}>{title}</Text>
         {hint ? <Text variant="small">{hint}</Text> : null}
       </View>
       {danger ? null : <Icon name="chevron" size={18} color={colors.muted} />}

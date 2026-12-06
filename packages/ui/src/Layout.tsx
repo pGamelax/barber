@@ -12,12 +12,12 @@ import { Text } from "./Text";
 export const TabBarInsetContext = createContext(0);
 
 /** Página com rolagem e conteúdo centralizado. `narrow` para formulários; `wide` para gestão. */
-export function Screen({ children, width = "narrow" }: { children: ReactNode; width?: "narrow" | "wide" }) {
+export function Screen({ children, width = "narrow" }: { children: ReactNode; width?: "narrow" | "wide" | "full" }) {
   const tabInset = useContext(TabBarInsetContext);
   return (
     <SafeAreaView style={styles.safe} edges={tabInset ? ["top"] : ["top", "bottom"]}>
       <KeyboardScroll contentContainerStyle={[styles.scroll, tabInset ? { paddingBottom: tabInset + space.xl } : null]}>
-        <View style={[styles.content, { maxWidth: width === "narrow" ? 440 : 1120 }]}>{children}</View>
+        <View style={[styles.content, { maxWidth: width === "narrow" ? 440 : width === "wide" ? 1120 : 1760 }]}>{children}</View>
       </KeyboardScroll>
     </SafeAreaView>
   );

@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { colors, radius, space, type } from "./theme";
 import { Text } from "./Text";
+import { useDense } from "./dense";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 
@@ -23,6 +24,7 @@ const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
 export function Button({ label, onPress, variant = "primary", loading, disabled, testID }: Props) {
   const p = palette[variant];
   const inactive = disabled || loading;
+  const dense = useDense();
   return (
     <Pressable
       testID={testID}
@@ -35,7 +37,9 @@ export function Button({ label, onPress, variant = "primary", loading, disabled,
       style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
         styles.base,
         { backgroundColor: p.bg, borderColor: p.border },
+        dense && styles.dense,
         variant === "ghost" && styles.ghost,
+        variant === "ghost" && dense && { minHeight: 34 },
         (pressed || hovered) && !inactive && styles.pressed,
         inactive && styles.inactive,
       ]}
@@ -58,6 +62,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   ghost: { minHeight: 40, paddingHorizontal: space.sm },
+  dense: { minHeight: 40, paddingHorizontal: space.lg },
   row: { flexDirection: "row", alignItems: "center", gap: space.sm },
   label: { fontSize: 15 },
   pressed: { opacity: 0.85 },
