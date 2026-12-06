@@ -8,3 +8,4 @@ export { Avatar, Fab, Icon, IconButton, initials, MenuRow, ScreenHeader, Segment
 export { LoadError, TabBarInsetContext } from "./Layout";
 export { fonts } from "./theme";
 export { KeyboardRoot, KeyboardScroll } from "./KeyboardScroll";
+export { useDense } from "./dense";

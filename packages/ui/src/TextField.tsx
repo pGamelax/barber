@@ -2,6 +2,7 @@ import { useState } from "react";
 import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { colors, fonts, radius, space } from "./theme";
 import { Text } from "./Text";
+import { useDense } from "./dense";
 
 interface Props extends Omit<TextInputProps, "style"> {
   label: string;
@@ -11,6 +12,7 @@ interface Props extends Omit<TextInputProps, "style"> {
 
 export function TextField({ label, error, hint, testID, ...input }: Props) {
   const [focused, setFocused] = useState(false);
+  const dense = useDense();
   return (
     <View style={styles.wrap}>
       <Text variant="label">{label}</Text>
@@ -27,7 +29,7 @@ export function TextField({ label, error, hint, testID, ...input }: Props) {
           setFocused(false);
           input.onBlur?.(e);
         }}
-        style={[styles.input, focused && styles.focused, !!error && styles.invalid]}
+        style={[styles.input, dense && input.multiline !== true && styles.dense, focused && styles.focused, !!error && styles.invalid]}
       />
       {error ? (
         <Text variant="small" style={styles.error} accessibilityLiveRegion="polite">
@@ -54,6 +56,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     outlineStyle: "none",
   } as object,
+  dense: { minHeight: 40, fontSize: 15 },
   focused: { borderColor: colors.focus, borderWidth: 2, paddingHorizontal: space.lg - 1 },
   invalid: { borderColor: colors.danger },
   error: { color: colors.danger },
