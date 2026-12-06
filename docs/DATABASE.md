@@ -201,7 +201,7 @@ Os nomes de tabela/coluna são configurados no Better Auth para seguir `snake_ca
 
 **`barber_availability`** — mesma forma com `barber_id`, `starts_at`, `ends_at`. Disponibilidade efetiva = interseção com `business_hours`.
 
-**`availability_exceptions`** — `organization_id`, `barber_id` nullable (nulo = estabelecimento inteiro), `kind exception_kind`, `starts_at`, `ends_at` (`timestamptz`, `starts_at < ends_at`), `reason`, `created_by`.
+**`availability_exceptions`** — `organization_id`, `barber_id` nullable (nulo = estabelecimento inteiro), `kind exception_kind`, `starts_at`, `ends_at` (`timestamptz`, `starts_at < ends_at`), `reason`, `created_by`. `all_day` marca folgas de dias inteiros (meia-noite a meia-noite no fuso da barbearia). Limites: até 366 dias por registro, motivo até 120 caracteres. Implementado na migration `0007_hours` + `0008_hours_security` (RLS, `EXCLUDE` das faixas semanais, grants); regras no ADR-042.
 
 ### 6.6 Clientes
 

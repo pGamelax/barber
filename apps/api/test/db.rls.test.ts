@@ -18,6 +18,9 @@ const TENANT_TABLES = [
   "subscriptions",
   "organization_invitations",
   "barber_services",
+  "business_hours",
+  "barber_availability",
+  "availability_exceptions",
 ];
 
 let su: pg.Pool;
@@ -232,5 +235,49 @@ describe("invariantes de negócio no banco", () => {
     await expect(
       su.query(`update organizations set timezone = 'Marte/Olympus' where id = $1`, [A.orgId]),
     ).rejects.toMatchObject({ code: "23514" });
+  });
+});
+
+describe("horários: faixas sobrepostas recusadas pelo banco", () => {
+  it("funcionamento: sobreposição no mesmo dia falha; faixas que só encostam e outro dia passam", async () => {
+    await su.query(`insert into business_hours (organization_id, weekday, opens_at, closes_at) values ($1, 2, '09:00', '12:00')`, [A.orgId]);
+    await expect(
+      su.query(`insert into business_hours (organization_id, weekday, opens_at, closes_at) values ($1, 2, '11:30', '14:00')`, [A.orgId]),
+    ).rejects.toMatchObject({ code: "23P01" });
+    await su.query(`insert into business_hours (organization_id, weekday, opens_at, closes_at) values ($1, 2, '12:00', '13:00')`, [A.orgId]);
+    await su.query(`insert into business_hours (organization_id, weekday, opens_at, closes_at) values ($1, 3, '11:30', '14:00')`, [A.orgId]);
+    // Outra barbearia, mesmo dia e hora: independente.
+    await su.query(`insert into business_hours (organization_id, weekday, opens_at, closes_at) values ($1, 2, '09:00', '12:00')`, [B.orgId]);
+  });
+
+  it("jornada do profissional: sobreposição no mesmo dia falha", async () => {
+    await expect(
+      su.query(`insert into barber_availability (organization_id, barber_id, weekday, starts_at, ends_at) values ($1, $2, 1, '16:00', '18:00')`, [
+        A.orgId,
+        A.barberId,
+      ]),
+    ).rejects.toMatchObject({ code: "23P01" });
+  });
+
+  it("horários fora do passo de 5 min, invertidos ou dia inválido são recusados", async () => {
+    for (const [d, o, c] of [
+      [4, "09:07", "10:00"],
+      [4, "10:00", "09:00"],
+      [7, "09:00", "10:00"],
+    ] as const) {
+      await expect(
+        su.query(`insert into business_hours (organization_id, weekday, opens_at, closes_at) values ($1, $2, $3, $4)`, [A.orgId, d, o, c]),
+      ).rejects.toMatchObject({ code: "23514" });
+    }
+  });
+
+  it("folga não pode apontar para profissional de outra barbearia (FK composta)", async () => {
+    await expect(
+      su.query(`insert into availability_exceptions (organization_id, barber_id, starts_at, ends_at, created_by) values ($1, $2, now(), now() + interval '1 hour', $3)`, [
+        A.orgId,
+        B.barberId,
+        A.ownerId,
+      ]),
+    ).rejects.toMatchObject({ code: "23503" });
   });
 });

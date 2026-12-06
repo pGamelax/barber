@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-06
-**Fase atual:** FASE 2 — Gestão das barbearias — **em andamento** (entregas 1, 2 e 3 de 4). Fase 1 encerrada em 2026-12-06.
+**Fase atual:** FASE 2 — Gestão das barbearias — **entregas 1 a 4 concluídas**; encerramento aguarda aprovação (itens adiados abaixo). Fase 1 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -11,6 +11,7 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Fase 2, entrega 4: horários — funcionamento, jornadas, folgas e bloqueios (ADR-042) |
 | 2026-12-06 | Desenvolvimento no celular: o app acha a API sozinho pelo IP do computador; fora de produção a API aceita origens da rede local |
 | 2026-12-06 | App atual passa a ser só de gestão; cliente agenda pela web e terá app próprio depois (ADR-040). Novo visual "Cadeira" com abas (ADR-041) |
 | 2026-12-06 | Fase 2, entrega 3: equipe — convites por e-mail, profissionais sem app, serviços de cada profissional, funções (ADR-039) |
@@ -26,6 +27,13 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 2 — entrega 4 (horários)
+- [x] Banco: `business_hours`, `barber_availability`, `availability_exceptions` com RLS forçada, FKs compostas, passo de 5 min e **faixas sobrepostas recusadas pelo próprio banco** (aceite da fase)
+- [x] API: consultar horários (toda a equipe), gravar funcionamento, jornada própria do profissional (dentro do funcionamento) ou "segue a barbearia", folgas/fechamentos/bloqueios convertidos no fuso da barbearia; auditoria
+- [x] Permissões: dono e gerente tudo; barbeiro só o próprio, conforme "ajustam o próprio horário" e "bloqueiam horários" (P-19)
+- [x] App: Mais → Horários (Barbearia / Profissionais / Folgas), editor da semana com várias faixas por dia, "copiar para os dias abertos", sugestão inicial seg–sáb 9h–19h; passo "Horários" ativo em "Hoje"
+- [x] E2E: funcionamento com almoço, sobreposição avisada, jornada com folga na segunda e recusa fora do funcionamento, fechamento de Natal, bloqueio de um profissional e remoção
 
 ### Reformulação do app de gestão (antes da entrega 4)
 - [x] Decisões: um app para a gestão e outro (futuro) para o cliente (ADR-040); direção visual B "Cadeira" escolhida entre duas desenhadas (ADR-041)
@@ -116,7 +124,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-175 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+208 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
@@ -127,6 +135,8 @@ Restante da Fase 1:
 | `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
 | `apps/api/test/services.test.ts` | cadastro com padrões e posição; gerente cria, barbeiro só lê; nome repetido; 7 casos de validação; limites também no banco; edição auditada; desativar/reativar com nome ocupado; reordenação completa; isolamento (outra barbearia não lê, não edita nem reordena); reais ↔ centavos |
 | `apps/api/test/staff.test.ts` | profissional sem app com serviços; "eu também atendo" uma vez; troca de serviços (e recusa de serviço de outra barbearia); edição auditada; barbeiro sem acesso; gerente com e sem `managers_can_manage_staff` (nunca mexe em gerentes nem no dono); dono promove/rebaixa/desativa e o perfil sai da agenda; convite com hash, e-mail e link; aceite exige e-mail confirmado e igual; uso único; vencido (410) e reenvio; revogar; já membro; isolamento entre barbearias |
+| `apps/api/test/schedule.test.ts` | funcionamento com almoço e leitura ordenada; 5 casos de recusa sem perder o salvo; 24:00 e faixas que encostam; jornada dentro/fora do funcionamento e "segue a barbearia"; gerente altera tudo; barbeiro só o próprio, por opção (horário, folga, bloqueio), nunca a barbearia nem colegas; fechamento de dias inteiros e bloqueio convertidos no fuso (UTC−3); lista só futuras; 5 validações; auditoria; isolamento |
+| `apps/api/test/dev-origins.test.ts` | origens da rede local aceitas só fora de produção (CORS e Better Auth) |
 | `apps/api/test/cep.test.ts` | provedor principal, reserva quando cai ou não conhece o CEP, inexistente, os dois fora do ar (sem cache do erro), resposta inesperada, cache de 24 h, login obrigatório, 400/404/503, limite de 30/min |
 | `apps/api/test/organization-settings.test.ts` | leitura por função; edição pelo dono (normalização de CEP e vazios); auditoria sem valores; troca de endereço do link; 10 casos de validação; gerente/barbeiro 403; outra barbearia 404 |
 | `apps/api/test/api.test.ts` | cadastro/sessão; hash de senha; criação de barbearia com trial/outbox/auditoria; slug duplicado/reservado; 401/404 entre barbearias; vínculo desativado; contextos; guard de admin (sem 2FA, sessão antiga); rate limit de login |
@@ -172,6 +182,7 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da reformulação visual.
-2. Fase 2, entrega 4: horários (funcionamento, jornadas, folgas, bloqueios; permissões `barbers_can_manage_own_availability` e `barbers_can_block_time`).
+1. Revisão e merge do PR da entrega 4 (horários).
+2. Aprovação para encerrar a Fase 2 com os adiamentos: **logo e fotos** (quando o R2 estiver configurado, P-28/P-30), **localização no mapa** (marketplace, P-09), **limite de profissionais por plano** (com os planos, P-11).
+3. Fase 3: agenda e página web de agendamento do cliente (link próprio), usando os horários desta entrega.
 4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.

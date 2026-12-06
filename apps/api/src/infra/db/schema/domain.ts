@@ -21,6 +21,7 @@ import {
   primaryKey,
   smallint,
   text,
+  time,
   timestamp,
   unique,
   uniqueIndex,
@@ -47,6 +48,7 @@ export const appointmentStatus = pgEnum("appointment_status", [
   "cancelled",
   "no_show",
 ]);
+export const exceptionKind = pgEnum("exception_kind", ["unavailable", "available"]);
 export const appointmentSource = pgEnum("appointment_source", ["marketplace", "direct_link", "manual"]);
 export const paymentMode = pgEnum("payment_mode", ["in_person", "online"]);
 export const subscriptionStatus = pgEnum("subscription_status", [
@@ -396,4 +398,74 @@ export const auditLogs = pgTable(
     createdAt,
   },
   (t) => [index("audit_logs_org_created_idx").on(t.organizationId, t.createdAt)],
+);
+
+/**
+ * Horários (Fase 2, entrega 4; DATABASE §6.5). Faixas semanais em hora local do fuso da
+ * barbearia; sobreposição no mesmo dia é recusada pelo banco (EXCLUDE em 0008).
+ */
+const minuteStep = (col: unknown) => sql`extract(second from ${col}) = 0 and extract(minute from ${col})::int % 5 = 0`;
+
+export const businessHours = pgTable(
+  "business_hours",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    weekday: smallint("weekday").notNull(),
+    opensAt: time("opens_at").notNull(),
+    closesAt: time("closes_at").notNull(),
+    createdAt,
+  },
+  (t) => [
+    check("business_hours_weekday", sql`${t.weekday} between 0 and 6`),
+    check("business_hours_order", sql`${t.opensAt} < ${t.closesAt}`),
+    check("business_hours_step", sql`${minuteStep(t.opensAt)} and ${minuteStep(t.closesAt)}`),
+    index("business_hours_org_idx").on(t.organizationId, t.weekday),
+  ],
+);
+
+export const barberAvailability = pgTable(
+  "barber_availability",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    barberId: uuid("barber_id").notNull(),
+    weekday: smallint("weekday").notNull(),
+    startsAt: time("starts_at").notNull(),
+    endsAt: time("ends_at").notNull(),
+    createdAt,
+  },
+  (t) => [
+    foreignKey({ name: "barber_availability_barber_fk", columns: [t.barberId, t.organizationId], foreignColumns: [barbers.id, barbers.organizationId] }),
+    check("barber_availability_weekday", sql`${t.weekday} between 0 and 6`),
+    check("barber_availability_order", sql`${t.startsAt} < ${t.endsAt}`),
+    check("barber_availability_step", sql`${minuteStep(t.startsAt)} and ${minuteStep(t.endsAt)}`),
+    index("barber_availability_barber_idx").on(t.barberId, t.weekday),
+    index("barber_availability_org_idx").on(t.organizationId),
+  ],
+);
+
+/** Folgas, fechamentos e bloqueios: instantes reais (timestamptz). barber_id nulo = barbearia inteira. */
+export const availabilityExceptions = pgTable(
+  "availability_exceptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    barberId: uuid("barber_id"),
+    kind: exceptionKind("kind").notNull().default("unavailable"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    allDay: boolean("all_day").notNull().default(false),
+    reason: text("reason"),
+    createdBy: uuid("created_by").notNull().references(() => users.id),
+    createdAt,
+  },
+  (t) => [
+    foreignKey({ name: "availability_exceptions_barber_fk", columns: [t.barberId, t.organizationId], foreignColumns: [barbers.id, barbers.organizationId] }),
+    check("availability_exceptions_order", sql`${t.startsAt} < ${t.endsAt}`),
+    check("availability_exceptions_span", sql`${t.endsAt} - ${t.startsAt} <= interval '366 days'`),
+    check("availability_exceptions_reason", sql`${t.reason} is null or char_length(${t.reason}) <= 120`),
+    index("availability_exceptions_org_idx").on(t.organizationId, t.startsAt),
+    index("availability_exceptions_barber_idx").on(t.barberId, t.startsAt),
+  ],
 );
