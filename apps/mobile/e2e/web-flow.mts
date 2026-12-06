@@ -498,11 +498,17 @@ try {
   await page3.screenshot({ path: `${SHOTS}17b-cliente-perto.png` });
   await (await byTestId(page3, `shop-${slug}`)).click();
   if ((await (await byTestId(page3, "org-name")).textContent()) !== shopName) throw new Error("página pública sem o nome");
-  await (await byTestId(page3, "svc-Barba")).click();
+  // Passo a passo: 1. profissional (com foto) → 2. serviço → 3. dia e horário → 4. confirmar.
+  if ((await (await byTestId(page3, "step-label")).textContent()) !== "Passo 1 de 4") throw new Error("agendamento não começa pelo profissional");
   // Dentro da opção (role radio) a imagem não é exposta como "img"; procura pelo elemento.
   await page3.locator(`[data-testid="barber-${pro}"] img`).first().waitFor({ state: "attached", timeout: 10_000 });
   await page3.waitForFunction(() => [...document.querySelectorAll("img")].some((i) => i.src.includes("/v1/media/") && i.complete && i.naturalWidth > 0), null, { timeout: 10_000 });
+  await page3.screenshot({ path: `${SHOTS}17c-cliente-passo1.png` });
   await (await byTestId(page3, "barber-any")).click();
+  if (!(await (await byTestId(page3, "step-next")).isDisabled())) throw new Error("avançar sem serviço");
+  await (await byTestId(page3, "svc-Barba")).click();
+  await page3.screenshot({ path: `${SHOTS}17d-cliente-passo2.png` });
+  await (await byTestId(page3, "step-next")).click();
   await (await byTestId(page3, `day-${wed}`)).click();
   await (await byTestId(page3, "slot-11:00")).click();
   await page3.screenshot({ path: `${SHOTS}18-cliente-agendar.png` });

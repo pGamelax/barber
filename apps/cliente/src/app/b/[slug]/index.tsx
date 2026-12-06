@@ -3,11 +3,13 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { addDays, dayLabel, dayNumber, saveReturnTo, todayIn, usePublicOrg, usePublicSlots, weekdayShort } from "@/features/booking";
+import { StepHeader } from "@/features/StepHeader";
 import { authClient } from "@/lib/auth-client";
 import { photoUrl } from "@/lib/config";
 import { Avatar, Banner, Brand, Button, colors, fonts, Icon, IconButton, radius, Screen, space, Text, useIsWide } from "@/ui";
 
 const ANY = "qualquer";
+const STEPS = ["Profissional", "Serviço", "Dia e horário", "Confirmar"] as const;
 const PERIODS = [
   { label: "Manhã", until: 12 * 60 },
   { label: "Tarde", until: 18 * 60 },
@@ -24,9 +26,9 @@ function addressOf(o: PublicOrganization) {
 }
 
 /**
- * Página da barbearia (agendamento): serviços → profissional → dia e horário, todos à vista e
- * numerados. Celular: barra fixa embaixo com o resumo. Computador: duas colunas, com o resumo à
- * direita. A conta só é pedida na confirmação.
+ * Agendamento em passos: 1. profissional → 2. serviço → 3. dia e horário → 4. confirmar (tela
+ * seguinte). Um passo por vez; no computador o resumo fica fixo à direita. A conta só é pedida
+ * na confirmação.
  */
 export default function BookingPage() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -36,36 +38,49 @@ export default function BookingPage() {
   const o = org.data;
   const today = todayIn(o?.timezone);
 
+  const [step, setStep] = useState(0);
+  const [barber, setBarber] = useState<string | null>(null);
   const [serviceIds, setServiceIds] = useState<string[]>([]);
-  const [barber, setBarber] = useState<string>(ANY);
   const [date, setDate] = useState(today);
   const [startsAt, setStartsAt] = useState<string | null>(null);
   useEffect(() => setDate(today), [today]);
 
-  const able = (o?.barbers ?? []).filter((b) => serviceIds.every((s) => b.serviceIds.includes(s)));
-  const barberId = barber !== ANY && able.some((b) => b.id === barber) ? barber : null;
-  const slots = usePublicSlots(slug, { date, serviceIds, barberId });
+  const barbers = o?.barbers ?? [];
+  const chosenBarber = barber && barber !== ANY ? barbers.find((b) => b.id === barber) : undefined;
+  // Serviços que o profissional escolhido faz; "qualquer um": todos os que alguém faz.
+  const offered = (o?.services ?? []).filter((s) => (chosenBarber ? chosenBarber.serviceIds.includes(s.id) : barbers.some((b) => b.serviceIds.includes(s.id))));
+  const able = barbers.filter((b) => serviceIds.every((s) => b.serviceIds.includes(s)));
+  const barberId = chosenBarber?.id ?? null;
+  const slots = usePublicSlots(slug, { date, serviceIds: step >= 2 ? serviceIds : [], barberId });
   const days = useMemo(
     () => Array.from({ length: Math.min(o?.rules.maxBookingDaysAhead ?? 30, 60) + 1 }, (_, i) => addDays(today, i)),
     [today, o?.rules.maxBookingDaysAhead],
   );
   useEffect(() => setStartsAt(null), [date, barber, serviceIds]);
 
-  const toggle = (id: string) => setServiceIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const chosen = (o?.services ?? []).filter((s) => serviceIds.includes(s.id));
   const total = chosen.reduce((n, s) => n + s.priceCents, 0);
   const picked = slots.data?.slots.find((s) => s.startsAt === startsAt);
   const endTime = picked && slots.data ? hhmm(minutes(picked.time) + slots.data.durationMinutes) : null;
-  const who = barberId ? able.find((b) => b.id === barberId)?.displayName : null;
 
-  async function next() {
+  function pickBarber(id: string) {
+    setBarber(id);
+    // Mantém só os serviços que o novo profissional faz.
+    const b = barbers.find((x) => x.id === id);
+    if (b) setServiceIds((cur) => cur.filter((s) => b.serviceIds.includes(s)));
+    setStep(1);
+  }
+  const toggle = (id: string) => setServiceIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+
+  async function confirm() {
     if (!startsAt) return;
     const path = `/b/${slug}/confirmar?s=${serviceIds.join(",")}&b=${barberId ?? ""}&t=${encodeURIComponent(startsAt)}`;
     if (session) return router.push(path as never);
     await saveReturnTo(path);
     router.push("/entrar");
   }
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
+  const back = () => (step > 0 ? setStep(step - 1) : leave());
 
   if (org.isPending)
     return (
@@ -76,7 +91,7 @@ export default function BookingPage() {
   if (!o) {
     return (
       <Screen>
-        <IconButton icon="back" label="Voltar" testID="back" onPress={back} />
+        <IconButton icon="back" label="Voltar" testID="back" onPress={leave} />
         <Text variant="display">Barbearia não encontrada</Text>
         <Text>Confira o link com a barbearia. Ela pode ainda não ter publicado a página de agendamento.</Text>
       </Screen>
@@ -87,13 +102,14 @@ export default function BookingPage() {
   const todayHours = o.businessHours.filter((r) => r.weekday === weekdayOf(today));
   const openDays = [1, 2, 3, 4, 5, 6, 0]
     .map((d) => ({ d, rs: o.businessHours.filter((r) => r.weekday === d) }))
-    .map((x) => ({ day: WEEKDAYS_SHORT[x.d], hours: x.rs.length ? x.rs.map((r) => `${r.start}–${r.end}`).join(", ") : "Fechado" }));
+    .map((x) => ({ day: WEEKDAYS_SHORT[x.d] ?? "", hours: x.rs.length ? x.rs.map((r) => `${r.start}–${r.end}`).join(", ") : "Fechado" }));
   const phoneDigits = o.phone?.replace(/\D/g, "");
   const cancelNote = o.rules.cancellationWindowMinutes
     ? `Dá para cancelar pelo app até ${o.rules.cancellationWindowMinutes >= 60 ? `${Math.round(o.rules.cancellationWindowMinutes / 60)} h` : `${o.rules.cancellationWindowMinutes} min`} antes.`
     : "Dá para cancelar pelo app até a hora.";
+  const whoLabel = barber === null ? null : chosenBarber ? chosenBarber.displayName : "Qualquer profissional";
 
-  // ------------------------------------------------------------ blocos
+  // ------------------------------------------------------------ topo da barbearia (passo 1)
   const hero = (
     <View style={[styles.hero, wide && styles.heroWide]}>
       <View style={{ flex: wide ? 1 : undefined, gap: 6 }}>
@@ -133,11 +149,31 @@ export default function BookingPage() {
     </View>
   );
 
-  const services = (
-    <Step n={1} title="Serviços" hint="Pode escolher mais de um: são feitos em sequência.">
-      {o.services.length === 0 ? <Text variant="small">Nenhum serviço disponível no momento.</Text> : null}
-      <View style={[styles.grid, wide && { flexDirection: "row", flexWrap: "wrap" }]}>
-        {o.services.map((s) => {
+  // ------------------------------------------------------------ passo 1: profissional
+  const stepBarber = (
+    <View style={[styles.list, wide && styles.listWide]}>
+      <BarberCard testID="barber-any" name="Qualquer profissional" hint="Primeiro horário livre, com quem estiver disponível" on={barber === ANY} onPress={() => pickBarber(ANY)} />
+      {barbers.map((b) => (
+        <BarberCard
+          key={b.id}
+          testID={`barber-${b.displayName}`}
+          name={b.displayName}
+          hint={b.bio || `${b.serviceIds.length} ${b.serviceIds.length === 1 ? "serviço" : "serviços"}`}
+          photo={photoUrl(b.photoId)}
+          on={barber === b.id}
+          onPress={() => pickBarber(b.id)}
+        />
+      ))}
+    </View>
+  );
+
+  // ------------------------------------------------------------ passo 2: serviço
+  const stepService = (
+    <View style={{ gap: space.md }}>
+      <Text variant="small">Pode escolher mais de um: são feitos em sequência{chosenBarber ? `, com ${chosenBarber.displayName}` : ""}.</Text>
+      {offered.length === 0 ? <Text variant="small">Nenhum serviço disponível no momento.</Text> : null}
+      <View style={[styles.list, wide && styles.listWide]}>
+        {offered.map((s) => {
           const on = serviceIds.includes(s.id);
           return (
             <Pressable
@@ -160,131 +196,78 @@ export default function BookingPage() {
           );
         })}
       </View>
-    </Step>
+      {serviceIds.length && able.length === 0 ? <Banner tone="info">Ninguém faz todos esses serviços juntos. Tire algum ou escolha outro profissional.</Banner> : null}
+    </View>
   );
 
-  const professionals = (
-    <Step n={2} title="Profissional" muted={!serviceIds.length}>
-      {!serviceIds.length ? <Text variant="small">Escolha um serviço para ver quem atende.</Text> : null}
-      {serviceIds.length && able.length === 0 ? <Text variant="small">Nenhum profissional faz todos esses serviços juntos. Tente tirar algum.</Text> : null}
-      {serviceIds.length && able.length ? (
-        <View style={styles.chips}>
-          <Chip testID="barber-any" label="Qualquer profissional" on={barber === ANY || !barberId} onPress={() => setBarber(ANY)} />
-          {able.map((b) => (
-            <Chip key={b.id} testID={`barber-${b.displayName}`} label={b.displayName} photo={photoUrl(b.photoId)} on={barberId === b.id} onPress={() => setBarber(b.id)} />
-          ))}
-        </View>
-      ) : null}
-    </Step>
-  );
-
-  const ready = serviceIds.length > 0 && able.length > 0;
+  // ------------------------------------------------------------ passo 3: dia e horário
   const byPeriod = PERIODS.map((p, i) => ({
     label: p.label,
     items: (slots.data?.slots ?? []).filter((s) => minutes(s.time) < p.until && minutes(s.time) >= (i ? PERIODS[i - 1]!.until : 0)),
   })).filter((p) => p.items.length);
-
-  const when = (
-    <Step n={3} title="Dia e horário" muted={!ready}>
-      {!ready ? <Text variant="small">Os horários livres aparecem depois de escolher o serviço.</Text> : null}
-      {ready ? (
-        <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            {days.map((d) => {
-              const on = d === date;
+  const stepWhen = (
+    <View style={{ gap: space.md }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {days.map((d) => {
+          const on = d === date;
+          return (
+            <Pressable key={d} testID={`day-${d}`} role="radio" aria-checked={on} aria-label={dayLabel(d)} onPress={() => setDate(d)} style={[styles.day, on && styles.dayOn]}>
+              <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase", color: on ? "#4A463F" : colors.muted }}>{d === today ? "hoje" : weekdayShort(d)}</Text>
+              <Text style={{ fontFamily: fonts.display, fontSize: 20, color: on ? colors.bg : colors.text }}>{dayNumber(d)}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      <Text variant="small" style={{ color: colors.text, fontWeight: "600" }}>
+        {dayLabel(date)}
+      </Text>
+      {slots.isPending ? <Text variant="small">Buscando horários…</Text> : null}
+      {slots.error ? <Banner tone="error">{slots.error.message}</Banner> : null}
+      {slots.data && slots.data.slots.length === 0 ? <Text variant="small">Sem horário livre neste dia. Tente outro.</Text> : null}
+      {byPeriod.map((p) => (
+        <View key={p.label} style={{ gap: space.sm }}>
+          <Text variant="label" style={{ color: colors.textSoft }}>
+            {p.label}
+          </Text>
+          <View style={styles.slots}>
+            {p.items.map((s) => {
+              const on = s.startsAt === startsAt;
               return (
-                <Pressable key={d} testID={`day-${d}`} role="radio" aria-checked={on} aria-label={dayLabel(d)} onPress={() => setDate(d)} style={[styles.day, on && styles.dayOn]}>
-                  <Text style={{ fontSize: 11, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase", color: on ? "#4A463F" : colors.muted }}>{d === today ? "hoje" : weekdayShort(d)}</Text>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 20, color: on ? colors.bg : colors.text }}>{dayNumber(d)}</Text>
+                <Pressable
+                  key={s.startsAt}
+                  testID={`slot-${s.time}`}
+                  role="radio"
+                  aria-checked={on}
+                  onPress={() => setStartsAt(s.startsAt)}
+                  style={[styles.slot, { width: wide ? "15.4%" : "22.8%" }, on && styles.slotOn]}
+                >
+                  <Text style={{ fontWeight: "700", fontSize: 15, color: on ? colors.onAccent : colors.text }}>{s.time}</Text>
                 </Pressable>
               );
             })}
-          </ScrollView>
-          <Text variant="small" style={{ color: colors.text, fontWeight: "600" }}>
-            {dayLabel(date)}
-          </Text>
-          {slots.isPending ? <Text variant="small">Buscando horários…</Text> : null}
-          {slots.error ? <Banner tone="error">{slots.error.message}</Banner> : null}
-          {slots.data && slots.data.slots.length === 0 ? <Text variant="small">Sem horário livre neste dia. Tente outro.</Text> : null}
-          {byPeriod.map((p) => (
-            <View key={p.label} style={{ gap: space.sm }}>
-              <Text variant="label" style={{ color: colors.textSoft }}>
-                {p.label}
-              </Text>
-              <View style={styles.slots}>
-                {p.items.map((s) => {
-                  const on = s.startsAt === startsAt;
-                  return (
-                    <Pressable
-                      key={s.startsAt}
-                      testID={`slot-${s.time}`}
-                      role="radio"
-                      aria-checked={on}
-                      onPress={() => setStartsAt(s.startsAt)}
-                      style={[styles.slot, { width: wide ? "15.4%" : "22.8%" }, on && styles.slotOn]}
-                    >
-                      <Text style={{ fontWeight: "700", fontSize: 15, color: on ? colors.onAccent : colors.text }}>{s.time}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          ))}
-        </>
-      ) : null}
-    </Step>
-  );
-
-  const hoursCard = (
-    <View style={styles.card} testID="hours">
-      <Text style={{ fontWeight: "700", color: colors.text }}>Funcionamento</Text>
-      {openDays.map((d) => (
-        <View key={d.day} style={{ flexDirection: "row", justifyContent: "space-between", gap: space.md }}>
-          <Text variant="small" style={{ color: colors.textSoft }}>
-            {d.day}
-          </Text>
-          <Text variant="small" style={{ color: d.hours === "Fechado" ? colors.muted : colors.textSoft }}>
-            {d.hours}
-          </Text>
+          </View>
         </View>
       ))}
     </View>
   );
 
-  const summary = (
-    <View style={styles.summary}>
-      <Text style={styles.eyebrow}>Seu agendamento</Text>
-      {picked ? (
-        <View style={{ gap: 4 }}>
-          <Text style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: colors.text }} testID="summary-when">
-            {dayLabel(date)} · {picked.time}
-          </Text>
-          <Text variant="small" style={{ color: colors.textSoft }}>
-            {who ? `com ${who}` : "com qualquer profissional"} · até {endTime}
-          </Text>
-        </View>
-      ) : (
-        <Text variant="small">{serviceIds.length ? "Escolha o dia e o horário." : "Escolha um ou mais serviços para começar."}</Text>
-      )}
-      {chosen.length ? (
-        <View style={{ borderTopWidth: 1, borderColor: colors.line }}>
-          {chosen.map((s) => (
-            <View key={s.id} style={styles.line}>
-              <Text style={{ color: colors.text }}>{s.name}</Text>
-              <Text variant="small" style={{ color: colors.textSoft }}>
-                {formatBRL(s.priceCents)}
-              </Text>
-            </View>
-          ))}
-          <View style={[styles.line, { borderBottomWidth: 0 }]}>
-            <Text style={{ color: colors.text, fontWeight: "700" }}>Total</Text>
-            <Text style={{ fontFamily: fonts.display, fontSize: 18, color: colors.text }}>{formatBRL(total)}</Text>
-          </View>
-        </View>
-      ) : null}
-      <Text variant="small">Pagamento na barbearia. {cancelNote}</Text>
-      <Button testID="continue" label={startsAt ? "Continuar" : "Escolha um horário"} onPress={() => void next()} disabled={!startsAt} />
-    </View>
+  // Ação do passo atual (o passo 1 avança ao escolher).
+  const action =
+    step === 1
+      ? { testID: "step-next", label: serviceIds.length ? "Escolher horário" : "Escolha um serviço", onPress: () => setStep(2), disabled: !serviceIds.length || !able.length }
+      : step === 2
+        ? { testID: "continue", label: startsAt ? "Continuar" : "Escolha um horário", onPress: () => void confirm(), disabled: !startsAt }
+        : null;
+
+  const header = <StepHeader step={step + 1} total={STEPS.length} title={STEPS[step]!} />;
+  const content = step === 0 ? stepBarber : step === 1 ? stepService : stepWhen;
+
+  const summaryRows = (
+    <>
+      {whoLabel ? <SummaryRow label="Profissional" value={whoLabel} onEdit={step > 0 ? () => setStep(0) : undefined} /> : null}
+      {chosen.length ? <SummaryRow label={chosen.length > 1 ? "Serviços" : "Serviço"} value={chosen.map((s) => s.name).join(" + ")} onEdit={step > 1 ? () => setStep(1) : undefined} /> : null}
+      {picked ? <SummaryRow label="Quando" value={`${dayLabel(date)} · ${picked.time}–${endTime}`} /> : null}
+    </>
   );
 
   // ------------------------------------------------------------ computador
@@ -304,18 +287,28 @@ export default function BookingPage() {
           </View>
         </View>
         <Pressable role="link" testID="back" onPress={back} style={{ alignSelf: "flex-start" }}>
-          <Text style={{ color: colors.textSoft }}>‹ Voltar</Text>
+          <Text style={{ color: colors.textSoft }}>‹ {step > 0 ? STEPS[step - 1] : "Voltar"}</Text>
         </Pressable>
-        {hero}
+        {step === 0 ? hero : <Text style={{ fontFamily: fonts.display, fontSize: 18, color: colors.textSoft }}>{o.name}</Text>}
         <View style={{ flexDirection: "row", gap: space.xl, alignItems: "flex-start" }}>
-          <View style={{ flex: 1, minWidth: 0, gap: space.xl }}>
-            {services}
-            {professionals}
-            {when}
+          <View style={{ flex: 1, minWidth: 0, gap: space.lg }}>
+            {header}
+            {content}
           </View>
           <View style={[{ width: 340, gap: space.lg }, Platform.OS === "web" ? ({ position: "sticky", top: space.lg } as object) : null]}>
-            {summary}
-            {hoursCard}
+            <View style={styles.summary}>
+              <Text style={styles.eyebrow}>Seu agendamento</Text>
+              {whoLabel ? summaryRows : <Text variant="small">Comece escolhendo quem vai atender.</Text>}
+              {chosen.length ? (
+                <View style={[styles.line, { borderTopWidth: 1, borderBottomWidth: 0 }]}>
+                  <Text style={{ color: colors.text, fontWeight: "700" }}>Total</Text>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 18, color: colors.text }}>{formatBRL(total)}</Text>
+                </View>
+              ) : null}
+              <Text variant="small">Pagamento na barbearia. {cancelNote}</Text>
+              {action ? <Button {...action} /> : null}
+            </View>
+            <HoursCard rows={openDays} />
           </View>
         </View>
       </Screen>
@@ -327,55 +320,93 @@ export default function BookingPage() {
     <View style={{ flex: 1 }}>
       <Screen>
         <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-          <IconButton icon="back" label="Voltar" testID="back" onPress={back} />
-          <Text style={{ fontWeight: "700", color: colors.textSoft }} numberOfLines={1}>
+          <IconButton icon="back" label={step > 0 ? `Voltar para ${STEPS[step - 1]}` : "Voltar"} testID="back" onPress={back} />
+          <Text style={{ fontWeight: "700", color: colors.textSoft, flex: 1 }} numberOfLines={1}>
             {o.name}
           </Text>
         </View>
-        {hero}
-        {services}
-        {professionals}
-        {when}
-        {hoursCard}
-        <View style={{ height: 112 }} />
+        {step === 0 ? hero : null}
+        {header}
+        {step > 0 ? <View style={styles.card}>{summaryRows}</View> : null}
+        {content}
+        {step === 0 ? <HoursCard rows={openDays} /> : null}
+        <View style={{ height: action ? 112 : 24 }} />
       </Screen>
-      {serviceIds.length ? (
+      {action ? (
         <View style={styles.bar}>
           <View style={{ flex: 1, gap: 2 }}>
             <Text variant="small" numberOfLines={1} testID="summary-when">
-              {picked ? `${weekdayShort(date)} ${dayNumber(date)} · ${picked.time}${who ? ` · ${who}` : ""}` : chosen.map((s) => s.name).join(" + ")}
+              {picked ? `${weekdayShort(date)} ${dayNumber(date)} · ${picked.time}` : chosen.length ? chosen.map((s) => s.name).join(" + ") : (whoLabel ?? "")}
             </Text>
             <Text style={{ fontFamily: fonts.display, fontSize: 18, color: colors.text }}>{formatBRL(total)}</Text>
           </View>
-          <Button testID="continue" label={startsAt ? "Continuar" : "Escolha um horário"} onPress={() => void next()} disabled={!startsAt} />
+          <Button {...action} />
         </View>
       ) : null}
     </View>
   );
 }
 
-function Step({ n, title, hint, muted, children }: { n: number; title: string; hint?: string; muted?: boolean; children: ReactNode }) {
+function BarberCard({ name, hint, photo, on, onPress, testID }: { name: string; hint: string; photo?: string | null; on: boolean; onPress: () => void; testID: string }) {
   return (
-    <View style={{ gap: space.md, opacity: muted ? 0.7 : 1 }}>
-      <View style={{ gap: 2 }}>
-        <Text style={{ fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: colors.text }} role="heading">
-          <Text style={{ fontFamily: fonts.display, fontSize: 20, color: colors.muted }}>{n}. </Text>
-          {title}
+    <Pressable
+      testID={testID}
+      role="radio"
+      aria-checked={on}
+      onPress={onPress}
+      style={({ pressed }) => [styles.option, styles.barberCard, on && styles.optionOn, pressed && !on && { backgroundColor: colors.surfaceRaised }]}
+    >
+      {photo !== undefined ? (
+        <Avatar name={name} size={52} uri={photo} />
+      ) : (
+        <View style={styles.anyIcon}>
+          <Icon name="users" size={24} color={colors.text} />
+        </View>
+      )}
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontWeight: "700", fontSize: 16, color: colors.text }}>{name}</Text>
+        <Text variant="small" numberOfLines={2}>
+          {hint}
         </Text>
-        {hint ? <Text variant="small">{hint}</Text> : null}
       </View>
-      {children}
+      <Icon name="chevron" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+function SummaryRow({ label, value, onEdit }: { label: string; value: string; onEdit?: () => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text variant="small" style={{ fontSize: 12, lineHeight: 16 }}>
+          {label}
+        </Text>
+        <Text style={{ color: colors.text, fontWeight: "600" }}>{value}</Text>
+      </View>
+      {onEdit ? (
+        <Pressable role="button" aria-label={`Trocar ${label.toLowerCase()}`} onPress={onEdit} style={{ minHeight: 36, justifyContent: "center", paddingHorizontal: 6 }}>
+          <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 13 }}>Trocar</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
-function Chip({ label, on, onPress, testID, photo }: { label: string; on: boolean; onPress: () => void; testID?: string; photo?: string | null }) {
-  const person = photo !== undefined;
+function HoursCard({ rows }: { rows: { day: string; hours: string }[] }): ReactNode {
   return (
-    <Pressable testID={testID} role="radio" aria-checked={on} onPress={onPress} style={[styles.chip, person && styles.chipPerson, on && styles.chipOn]}>
-      {person ? <Avatar name={label} size={34} uri={photo} tone={on ? "muted" : "cream"} /> : <Icon name="users" size={18} color={on ? colors.bg : colors.textSoft} />}
-      <Text style={{ fontWeight: "600", fontSize: 14, color: on ? colors.bg : colors.text }}>{label}</Text>
-    </Pressable>
+    <View style={styles.card} testID="hours">
+      <Text style={{ fontWeight: "700", color: colors.text }}>Funcionamento</Text>
+      {rows.map((d) => (
+        <View key={d.day} style={{ flexDirection: "row", justifyContent: "space-between", gap: space.md }}>
+          <Text variant="small" style={{ color: colors.textSoft }}>
+            {d.day}
+          </Text>
+          <Text variant="small" style={{ color: d.hours === "Fechado" ? colors.muted : colors.textSoft }}>
+            {d.hours}
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -388,16 +419,15 @@ const styles = StyleSheet.create({
   heroText: { fontSize: 14, lineHeight: 20, color: "#4A463F" },
   heroBtn: { minHeight: 44, paddingHorizontal: space.lg, borderRadius: radius.md, borderWidth: 1, borderColor: colors.bg, alignItems: "center", justifyContent: "center" },
   heroBtnDark: { backgroundColor: colors.bg },
-  grid: { gap: space.sm },
+  list: { gap: space.sm },
+  listWide: { flexDirection: "row", flexWrap: "wrap" },
   option: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.md + 2, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, minHeight: 64 },
   optionWide: { width: "49.3%" },
   optionOn: { borderColor: colors.accent, borderWidth: 2, backgroundColor: colors.accentSoft },
+  barberCard: { minHeight: 76, width: "100%", ...(Platform.OS === "web" ? { maxWidth: 520 } : null) },
+  anyIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center" },
   box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: colors.lineStrong, alignItems: "center", justifyContent: "center" },
   boxOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong },
-  chipPerson: { paddingLeft: 6 },
-  chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   day: { width: 56, minHeight: 64, alignItems: "center", justifyContent: "center", borderRadius: radius.md + 2, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, gap: 2 },
   dayOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

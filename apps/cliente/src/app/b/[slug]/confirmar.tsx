@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { dayLabel, newIdempotencyKey, saveReturnTo, useBook, usePublicOrg } from "@/features/booking";
 import { ApiError } from "@/lib/api";
+import { StepHeader } from "@/features/StepHeader";
 import { authClient } from "@/lib/auth-client";
 import { phoneFromInput } from "@/lib/format";
 import { Banner, Button, colors, fonts, radius, Screen, ScreenHeader, space, Text, TextField } from "@/ui";
@@ -49,7 +50,8 @@ export default function Confirm() {
 
   return (
     <Screen>
-      <ScreenHeader title="Confirmar horário" onBack={() => (router.canGoBack() ? router.back() : router.replace(`/b/${slug}` as never))} />
+      <ScreenHeader title={o?.name ?? "Agendar"} onBack={() => (router.canGoBack() ? router.back() : router.replace(`/b/${slug}` as never))} backLabel="Voltar para Dia e horário" />
+      <StepHeader step={4} total={4} title="Confirmar" />
       {o && when ? (
         <View style={{ gap: space.lg }}>
           <View style={styles.hero}>
