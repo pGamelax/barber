@@ -62,6 +62,11 @@ describe("API em desenvolvimento", () => {
     expect(await dev(req("exp://192.168.0.10:8081"))).toEqual([...list, "exp://192.168.0.10:8081"]);
     expect(await dev(req("exp://8.8.8.8:8081"))).toEqual(list);
     expect(await dev(new Request("http://x/", { headers: { "expo-origin": "exp://10.0.0.7:8081" } }))).toContain("exp://10.0.0.7:8081");
+    // Link de confirmação de e-mail (navegação, sem Origin): vale o destino de volta.
+    const verify = new Request("http://localhost:3333/v1/auth/verify-email?token=x&callbackURL=http%3A%2F%2Flocalhost%3A8082%2Fentrar%3Fverificado%3D1");
+    expect(await dev(verify)).toContain("http://localhost:8082");
+    const evil = new Request("http://localhost:3333/v1/auth/verify-email?token=x&callbackURL=https%3A%2F%2Fevil.com%2F");
+    expect(await dev(evil)).toEqual(list);
     expect(trustedOriginsFor({ NODE_ENV: "production", TRUSTED_ORIGINS: list })).toEqual(list);
   });
 });

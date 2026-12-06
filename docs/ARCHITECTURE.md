@@ -317,7 +317,7 @@ Estrutura, navegação por contexto e design system da revisão 1 mantidos. Muda
 
 ## 15. Design system (direção inicial)
 
-> Tema definido (ADR-037): escuro, 60% grafite `#15171C`, 30% creme `#E6DCC8`, 10% verde `#3BE38B`. Tokens em `apps/mobile/src/ui/theme.ts`.
+> Tema definido (ADR-037): escuro, 60% grafite `#15171C`, 30% creme `#E6DCC8`, 10% verde `#3BE38B`. Tokens em `packages/ui/src/theme.ts` (pacote `@barber/ui`, compartilhado pelo app de gestão `apps/mobile` e pelo app do cliente `apps/cliente`, ADR-043).
 
 Mantida da revisão 1 (depende de P-10): base grafite, superfícies neutras quentes, acento latão/âmbar; tokens de cor (claro/escuro), tipografia, espaçamento base 4, raios, elevação e movimento; componentes base (Button, Field, Select, DateStrip, TimeSlotGrid, Card, ListItem, Avatar, StatusBadge, Rating, BottomSheet, Toast, EmptyState, ErrorState, Skeleton, TabBar, Header); contraste AA, alvos ≥ 44pt, fonte dinâmica.
 
