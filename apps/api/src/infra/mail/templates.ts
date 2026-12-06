@@ -8,7 +8,17 @@ import type { MailMessage } from "./types.js";
 const verifyEmail = z.object({ name: z.string(), url: z.url() });
 const resetPassword = z.object({ name: z.string(), url: z.url() });
 
+const teamInvite = z.object({
+  name: z.string(),
+  inviterName: z.string(),
+  organizationName: z.string(),
+  roleLabel: z.string(),
+  url: z.url(),
+  expiresDays: z.number().int().positive(),
+});
+
 export const emailJobSchema = z.discriminatedUnion("template", [
+  z.object({ template: z.literal("team_invite"), to: z.email(), data: teamInvite }),
   z.object({ template: z.literal("verify_email"), to: z.email(), data: verifyEmail }),
   z.object({ template: z.literal("reset_password"), to: z.email(), data: resetPassword }),
 ]);
@@ -33,6 +43,22 @@ function layout(appName: string, title: string, paragraphs: string[], cta: { lab
 export function renderEmail(job: EmailJob, appName: string): MailMessage {
   const firstName = job.data.name.split(" ")[0] || job.data.name;
   switch (job.template) {
+    case "team_invite": {
+      const d = job.data;
+      const subject = `${d.inviterName} convidou você para a equipe da ${d.organizationName}`;
+      const lines = [
+        `Olá, ${escapeHtml(firstName)}!`,
+        `${escapeHtml(d.inviterName)} convidou você para entrar na equipe da <strong>${escapeHtml(d.organizationName)}</strong> como ${escapeHtml(d.roleLabel)}.`,
+        `Use este e-mail (${escapeHtml(job.to)}) para entrar ou criar sua conta. O convite vale por ${d.expiresDays} dias e só pode ser usado uma vez.`,
+        "Se você não esperava este convite, pode ignorar esta mensagem.",
+      ];
+      return {
+        to: job.to,
+        subject,
+        html: layout(appName, "Convite para a equipe", lines, { label: "Aceitar convite", url: d.url }),
+        text: `Olá, ${firstName}!\n\n${d.inviterName} convidou você para a equipe da ${d.organizationName} como ${d.roleLabel}.\nUse este e-mail (${job.to}) para entrar ou criar sua conta. Válido por ${d.expiresDays} dias, uso único:\n${d.url}\n\nSe você não esperava este convite, ignore esta mensagem.`,
+      };
+    }
     case "verify_email": {
       const subject = `Confirme seu e-mail no ${appName}`;
       const lines = [

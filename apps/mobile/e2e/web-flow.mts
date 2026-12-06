@@ -33,19 +33,20 @@ async function byTestId(page: Page, id: string) {
   return el;
 }
 
-async function verificationLink(email: string): Promise<string> {
+/** Link enviado por e-mail (lido do outbox, como o worker o entregaria). */
+async function emailLink(email: string, template = "verify_email"): Promise<string> {
   const db = new pg.Client({ connectionString: DB });
   await db.connect();
   try {
     for (let i = 0; i < 30; i++) {
       const { rows } = await db.query(
-        `select payload->'data'->>'url' as url from outbox_events where payload->>'to' = $1 and payload->>'template' = 'verify_email' order by id desc limit 1`,
-        [email],
+        `select payload->'data'->>'url' as url from outbox_events where payload->>'to' = $1 and payload->>'template' = $2 order by id desc limit 1`,
+        [email, template],
       );
       if (rows[0]?.url) return rows[0].url as string;
       await new Promise((r) => setTimeout(r, 300));
     }
-    throw new Error("link de verificação não apareceu no outbox");
+    throw new Error(`link (${template}) não apareceu no outbox`);
   } finally {
     await db.end();
   }
@@ -55,9 +56,11 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH 
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, locale: "pt-BR" });
 const page = await ctx.newPage();
 const consoleErrors: string[] = [];
-page.on("console", (m) => {
-  if (m.type() === "error") consoleErrors.push(m.text());
-});
+const watchConsole = (p: Page) =>
+  p.on("console", (m) => {
+    if (m.type() === "error") consoleErrors.push(m.text());
+  });
+watchConsole(page);
 
 try {
   await page.goto(WEB);
@@ -83,7 +86,7 @@ try {
   await byTestId(page, "confirm-email");
   step("login sem e-mail confirmado é barrado");
 
-  const link = await verificationLink(user.email);
+  const link = await emailLink(user.email);
   await page.goto(link);
   // Confirmar o e-mail já faz login (autoSignInAfterVerification); se não fizer, entra manualmente.
   const landed = await Promise.race([
@@ -223,6 +226,85 @@ try {
   step("editar preço e desativar; desativados aparecem só quando pedidos");
   await (await byTestId(page, "back-panel")).click();
   await byTestId(page, "go-services");
+
+  // Fase 2, entrega 3: equipe (duas pessoas, dois navegadores).
+  await (await byTestId(page, "go-team")).click();
+  await byTestId(page, "barbers-empty");
+  await (await byTestId(page, "self-barber")).click();
+  if ((await (await byTestId(page, "b-name")).inputValue()) !== user.name) throw new Error("nome do dono não veio preenchido");
+  await (await byTestId(page, "b-services-Barba")).click();
+  await (await byTestId(page, "b-submit")).click();
+  if ((await (await byTestId(page, `barber-status-${user.name}`)).textContent()) !== "Com app") throw new Error("perfil do dono sem conta");
+  if (await page.getByTestId("self-barber").filter({ visible: true }).count()) throw new Error("'Eu também atendo' continua aparecendo");
+  step("dono cria o próprio perfil de profissional ('eu também atendo')");
+
+  const pro = "Marcos Lima";
+  await (await byTestId(page, "new-barber")).click();
+  await (await byTestId(page, "b-name")).fill(pro);
+  await (await byTestId(page, "b-services-Barba")).click();
+  await (await byTestId(page, "b-submit")).click();
+  if ((await (await byTestId(page, `barber-status-${pro}`)).textContent()) !== "Sem app") throw new Error("profissional sem app");
+  step("profissional sem app cadastrado com seus serviços");
+
+  const guest = { name: "Marcos Lima", email: `marcos.${stamp}@teste.dev`, password: "senha-forte-456" };
+  await (await byTestId(page, `invite-${pro}`)).click();
+  if ((await (await byTestId(page, "i-name")).inputValue()) !== pro) throw new Error("convite sem o nome do profissional");
+  await (await byTestId(page, "i-email")).fill("invalido");
+  await (await byTestId(page, "i-submit")).click();
+  await page.getByText("e-mail inválido").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  await (await byTestId(page, "i-email")).fill(guest.email);
+  await (await byTestId(page, "i-submit")).click();
+  await byTestId(page, "invite-sent");
+  await byTestId(page, `invitation-${guest.email}`);
+  step("convite enviado para o profissional sem app; aparece como pendente");
+  await page.screenshot({ path: `${SHOTS}05d-equipe-desktop.png`, fullPage: true });
+
+  // Segunda pessoa, em outro navegador, abre o link do e-mail sem estar logada.
+  const inviteUrl = new URL(await emailLink(guest.email, "team_invite"));
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
+  const page2 = await ctx2.newPage();
+  watchConsole(page2);
+  await page2.goto(`${WEB}${inviteUrl.pathname}${inviteUrl.search}`);
+  await (await byTestId(page2, "invite-signup")).click();
+  await (await byTestId(page2, "name")).fill(guest.name);
+  await (await byTestId(page2, "email")).fill(guest.email);
+  await (await byTestId(page2, "password")).fill(guest.password);
+  await (await byTestId(page2, "signup-submit")).click();
+  await byTestId(page2, "confirm-email");
+  await page2.goto(await emailLink(guest.email));
+  const landed2 = await Promise.race([
+    page2.getByTestId("invite-card").filter({ visible: true }).waitFor({ timeout: 15_000 }).then(() => "invite" as const),
+    page2.getByText("E-mail confirmado").filter({ visible: true }).waitFor({ timeout: 15_000 }).then(() => "signin" as const),
+  ]);
+  if (landed2 === "signin") {
+    await (await byTestId(page2, "email")).fill(guest.email);
+    await (await byTestId(page2, "password")).fill(guest.password);
+    await (await byTestId(page2, "signin-submit")).click();
+  }
+  if ((await (await byTestId(page2, "invite-org")).textContent()) !== shopName) throw new Error("convite sem o nome da barbearia");
+  step("convidado cria a conta, confirma o e-mail e o convite reabre sozinho");
+  await page2.screenshot({ path: `${SHOTS}11-convite-celular.png`, fullPage: true });
+  await (await byTestId(page2, "invite-accept")).click();
+  if ((await (await byTestId(page2, "org-title")).textContent()) !== shopName) throw new Error("aceite não abriu o painel");
+  if (await page2.getByTestId("go-team").filter({ visible: true }).count()) throw new Error("barbeiro vê o cartão de equipe");
+  step("convite aceito: o profissional entra no painel (sem gerenciar a equipe)");
+  await page2.goto(`${WEB}${inviteUrl.pathname}${inviteUrl.search}`);
+  await page2.getByText("já foi usado").filter({ visible: true }).first().waitFor({ timeout: 15_000 });
+  step("link do convite não serve uma segunda vez");
+  await ctx2.close();
+
+  await page.reload();
+  if ((await (await byTestId(page, `barber-status-${pro}`)).textContent()) !== "Com app") throw new Error("perfil não ligado à conta");
+  if ((await (await byTestId(page, `member-role-${guest.email}`)).textContent()) !== "Barbeiro") throw new Error("função do convidado");
+  if (await page.getByTestId(`invitation-${guest.email}`).filter({ visible: true }).count()) throw new Error("convite aceito ainda pendente");
+  await (await byTestId(page, `role-${guest.email}`)).click();
+  await page.waitForFunction((e) => document.querySelector(`[data-testid="member-role-${e}"]`)?.textContent === "Gerente", guest.email, { timeout: 10_000 });
+  await (await byTestId(page, `role-${guest.email}`)).click();
+  await page.waitForFunction((e) => document.querySelector(`[data-testid="member-role-${e}"]`)?.textContent === "Barbeiro", guest.email, { timeout: 10_000 });
+  step("dono vê o perfil ligado à conta e troca a função (gerente ↔ profissional)");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: `${SHOTS}12-equipe-celular.png`, fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 860 });
 
   await page.goto(WEB);
   await byTestId(page, `ctx-org-${slug}`);

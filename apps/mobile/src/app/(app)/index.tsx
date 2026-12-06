@@ -1,6 +1,8 @@
 import { Link, router } from "expo-router";
+import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import { authClient } from "@/lib/auth-client";
+import { takePendingInvite } from "@/lib/pending-invite";
 import { roleLabel, useContexts } from "@/features/organizations";
 import { Banner, Brand, Button, Card, colors, Screen, space, Stack, Text, useIsWide } from "@/ui";
 
@@ -11,6 +13,13 @@ export default function Home() {
   const wide = useIsWide();
   const firstName = session?.user.name.split(" ")[0] ?? "";
   const orgs = contexts.data?.organizations ?? [];
+
+  // Convite aberto antes do login: retoma depois de entrar.
+  useEffect(() => {
+    void takePendingInvite().then((token) => {
+      if (token) router.push({ pathname: "/convite", params: { token } });
+    });
+  }, []);
 
   return (
     <Screen width="wide">

@@ -16,6 +16,8 @@ const TENANT_TABLES = [
   "customers",
   "appointments",
   "subscriptions",
+  "organization_invitations",
+  "barber_services",
 ];
 
 let su: pg.Pool;

@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useOrganization } from "@/features/organizations";
 import { Banner, Brand, Button, Card, colors, radius, Screen, space, Stack, Text, useIsWide } from "@/ui";
 
-/** Painel da barbearia. Fase 1: a casca; agenda, serviços e equipe chegam nas Fases 2 e 3. */
+/** Painel da barbearia. Agenda e horários chegam nas próximas entregas. */
 export default function OrganizationHome() {
   const { orgId } = useLocalSearchParams<{ orgId: string }>();
   const org = useOrganization(orgId);
@@ -11,7 +11,7 @@ export default function OrganizationHome() {
 
   const modules = [
     { title: "Agenda", text: "Atendimentos do dia, da semana e do mês.", phase: "Fase 3" },
-    { title: "Equipe", text: "Barbeiros, horários de trabalho e folgas.", phase: "Fase 2" },
+    { title: "Horários", text: "Funcionamento, jornada de cada profissional e folgas.", phase: "Fase 2" },
     { title: "Clientes", text: "Histórico e contato de quem já veio.", phase: "Fase 2" },
   ];
 
@@ -74,6 +74,19 @@ export default function OrganizationHome() {
                 <Text variant="small">Cortes, barba e combos, com preço, duração e ordem de exibição.</Text>
               </Card>
             </View>
+            {org.data.myRole !== "barber" ? (
+              <View style={[styles.cell, wide && styles.cellWide]}>
+                <Card
+                  testID="go-team"
+                  accessibilityLabel="Equipe da barbearia"
+                  onPress={() => router.push({ pathname: "/barbearia/[orgId]/equipe", params: { orgId: org.data.id } })}
+                >
+                  <Text variant="eyebrow">Gerenciar</Text>
+                  <Text variant="title">Equipe</Text>
+                  <Text variant="small">Profissionais, convites, funções e os serviços de cada um.</Text>
+                </Card>
+              </View>
+            ) : null}
             {modules.map((m) => (
               <View key={m.title} style={[styles.cell, wide && styles.cellWide]}>
                 <Card>

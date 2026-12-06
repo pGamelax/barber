@@ -18,6 +18,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -185,6 +186,74 @@ export const services = pgTable(
     uniqueIndex("services_org_active_name_key")
       .on(t.organizationId, sql`lower(${t.name})`)
       .where(sql`${t.isActive}`),
+  ],
+);
+
+/** Quais serviços cada profissional faz (Fase 2, entrega 3). */
+export const barberServices = pgTable(
+  "barber_services",
+  {
+    barberId: uuid("barber_id").notNull(),
+    serviceId: uuid("service_id").notNull(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ name: "barber_services_pkey", columns: [t.barberId, t.serviceId] }),
+    foreignKey({
+      name: "barber_services_barber_fk",
+      columns: [t.barberId, t.organizationId],
+      foreignColumns: [barbers.id, barbers.organizationId],
+    }),
+    foreignKey({
+      name: "barber_services_service_fk",
+      columns: [t.serviceId, t.organizationId],
+      foreignColumns: [services.id, services.organizationId],
+    }),
+    index("barber_services_service_idx").on(t.serviceId),
+    index("barber_services_org_idx").on(t.organizationId),
+  ],
+);
+
+/**
+ * Convites para a equipe (Fase 2, entrega 3). O token nunca é guardado: só o hash SHA-256.
+ * Uso único, expira, e só é aceito pela conta com o mesmo e-mail (verificado).
+ */
+export const organizationInvitations = pgTable(
+  "organization_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    email: citext("email").notNull(),
+    name: text("name").notNull(),
+    role: orgRole("role").notNull(),
+    /** Liga o convite a um perfil de profissional já cadastrado sem conta (P-13). */
+    barberId: uuid("barber_id"),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedBy: uuid("invited_by")
+      .notNull()
+      .references(() => users.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedBy: uuid("accepted_by").references(() => users.id),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt,
+  },
+  (t) => [
+    foreignKey({
+      name: "organization_invitations_barber_fk",
+      columns: [t.barberId, t.organizationId],
+      foreignColumns: [barbers.id, barbers.organizationId],
+    }),
+    check("organization_invitations_role", sql`${t.role} in ('manager', 'barber')`),
+    uniqueIndex("organization_invitations_one_pending")
+      .on(t.organizationId, t.email)
+      .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
+    index("organization_invitations_org_idx").on(t.organizationId, t.createdAt),
   ],
 );
 

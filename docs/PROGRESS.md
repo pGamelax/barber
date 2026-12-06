@@ -1,7 +1,7 @@
 # PROGRESS
 
-**Última atualização:** 2026-12-05
-**Fase atual:** FASE 2 — Gestão das barbearias — **em andamento** (entregas 1 e 2 de 4). Fase 1 encerrada em 2026-12-06.
+**Última atualização:** 2026-12-06
+**Fase atual:** FASE 2 — Gestão das barbearias — **em andamento** (entregas 1, 2 e 3 de 4). Fase 1 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -11,6 +11,7 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Fase 2, entrega 3: equipe — convites por e-mail, profissionais sem app, serviços de cada profissional, funções (ADR-039) |
 | 2026-12-06 | Reservas em fila por barbeiro: corrige impasses entre reservas simultâneas (ADR-038) |
 | 2026-12-06 | Tema escuro 60-30-10 no app, no painel admin e nos e-mails (ADR-037) |
 | 2026-12-06 | Fase 2, entrega 2: serviços (cadastro, edição, desativação, ordem) |
@@ -23,6 +24,16 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 2 — entrega 3 (equipe)
+- [x] Banco: `barber_services` (serviços de cada profissional) e `organization_invitations`, ambas com RLS forçada, FKs compostas e testes de isolamento
+- [x] Convite por e-mail (gerente ou barbeiro): 7 dias, uso único, só o hash do token no banco, e-mail `team_invite` pelo outbox; cancelar convite
+- [x] Aceite pelo link `/convite`: abre com ou sem login (sem login, guarda o convite e retoma depois de entrar/criar conta e confirmar o e-mail); exige o mesmo e-mail, confirmado
+- [x] Profissional sem app (P-13) e convite que liga a conta a esse perfil; "Eu também atendo" para dono e gerente
+- [x] Serviços de cada profissional; editar, desativar e "aceita agendamento pelo app"
+- [x] Funções e acesso: promover/rebaixar gerente, desativar e reativar; gerente cuida só de barbeiros e só com a permissão ligada (ADR-039)
+- [x] E2E com duas pessoas: dono convida, convidado cria conta em outro navegador, confirma o e-mail, aceita e entra no painel; link não serve duas vezes
+- [x] Nova variável `APP_PUBLIC_URL` (endereço do app no navegador, usado nos links de convite)
 
 ### Fase 2 — entrega 2 (serviços)
 - [x] API `GET/POST /v1/orgs/:orgId/services`, `PATCH .../services/:id`, `PUT .../services/order`; proprietário e gerente gerenciam (PRODUCT §4), barbeiro só consulta
@@ -94,7 +105,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-132 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+159 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
@@ -104,6 +115,7 @@ Restante da Fase 1:
 | `apps/api/test/account.test.ts` | verificação de e-mail obrigatória; redefinição sem revelar se o e-mail existe; exclusão de conta (login recente, único proprietário, anonimização completa); bootstrap de admin |
 | `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
 | `apps/api/test/services.test.ts` | cadastro com padrões e posição; gerente cria, barbeiro só lê; nome repetido; 7 casos de validação; limites também no banco; edição auditada; desativar/reativar com nome ocupado; reordenação completa; isolamento (outra barbearia não lê, não edita nem reordena); reais ↔ centavos |
+| `apps/api/test/staff.test.ts` | profissional sem app com serviços; "eu também atendo" uma vez; troca de serviços (e recusa de serviço de outra barbearia); edição auditada; barbeiro sem acesso; gerente com e sem `managers_can_manage_staff` (nunca mexe em gerentes nem no dono); dono promove/rebaixa/desativa e o perfil sai da agenda; convite com hash, e-mail e link; aceite exige e-mail confirmado e igual; uso único; vencido (410) e reenvio; revogar; já membro; isolamento entre barbearias |
 | `apps/api/test/cep.test.ts` | provedor principal, reserva quando cai ou não conhece o CEP, inexistente, os dois fora do ar (sem cache do erro), resposta inesperada, cache de 24 h, login obrigatório, 400/404/503, limite de 30/min |
 | `apps/api/test/organization-settings.test.ts` | leitura por função; edição pelo dono (normalização de CEP e vazios); auditoria sem valores; troca de endereço do link; 10 casos de validação; gerente/barbeiro 403; outra barbearia 404 |
 | `apps/api/test/api.test.ts` | cadastro/sessão; hash de senha; criação de barbearia com trial/outbox/auditoria; slug duplicado/reservado; 401/404 entre barbearias; vínculo desativado; contextos; guard de admin (sem 2FA, sessão antiga); rate limit de login |
@@ -149,7 +161,6 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da Fase 2, entrega 2.
-2. Fase 2, entrega 3: equipe (convites por e-mail, gerentes, barbeiros com e sem conta, quais serviços cada barbeiro faz).
-3. Fase 2, entrega 4: horários (funcionamento, jornadas, folgas, bloqueios).
+1. Revisão e merge do PR da Fase 2, entrega 3.
+2. Fase 2, entrega 4: horários (funcionamento, jornadas, folgas, bloqueios; permissões `barbers_can_manage_own_availability` e `barbers_can_block_time`).
 4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.

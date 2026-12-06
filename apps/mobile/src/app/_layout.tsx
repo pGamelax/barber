@@ -49,6 +49,8 @@ function RootNavigator() {
       </Stack.Protected>
       {/* Link do e-mail de redefinição: precisa abrir com ou sem sessão. */}
       <Stack.Screen name="nova-senha" />
+      {/* Link do convite da equipe: com sessão aceita; sem sessão guarda o token e pede login. */}
+      <Stack.Screen name="convite" />
     </Stack>
   );
 }
