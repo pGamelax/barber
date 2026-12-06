@@ -72,7 +72,7 @@ As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escop
 
 ### 1.8 CI e backups (base)
 - CI: lint, typecheck, unitários, serviço PostgreSQL, migrations do zero, integração, sincronia Drizzle, build de imagem, varredura de segredos e de vulnerabilidades
-- `infra/backup`: dump lógico criptografado → R2 (ambiente dev) e workflow de teste de restauração
+- `infra/backup`: dump lógico criptografado (age) → R2, teste de restauração no CI e semanal a partir do R2 ✅
 
 ### Critérios de aceitação
 - [ ] Migrations aplicam do zero sem erro; `drizzle-kit generate` sem diferença pendente

@@ -111,6 +111,21 @@ pnpm --filter @barber/mobile build:web && node scripts/serve-static.mjs apps/mob
 E2E_DB_URL=postgres://postgres:postgres@localhost:5432/barber pnpm --filter @barber/mobile exec tsx e2e/web-flow.mts
 ```
 
+### Painel admin
+
+```bash
+cp apps/admin/.env.example apps/admin/.env.local      # NEXT_PUBLIC_API_URL=http://localhost:3333
+pnpm --filter @barber/admin dev                       # http://localhost:3000
+MIGRATOR_DATABASE_URL=... pnpm --filter @barber/api admin:grant voce@email.com
+```
+
+Na primeira entrada o painel pede para ativar a verificação em duas etapas (app autenticador).
+Conta de administrador não pode ter login com Google/Apple (ADR-035).
+
+### Backups
+
+Ver [infra/backup/README.md](infra/backup/README.md).
+
 ### Papéis de banco
 
 | Papel | Quem usa | Observação |
@@ -119,6 +134,7 @@ E2E_DB_URL=postgres://postgres:postgres@localhost:5432/barber pnpm --filter @bar
 | `barber_app` | API | sem `BYPASSRLS`; sempre via `withDbContext` |
 | `barber_worker` | worker | `BYPASSRLS`, grants mínimos |
 | `barber_definer` | ninguém (NOLOGIN) | dono das funções `SECURITY DEFINER` usadas pela RLS |
+| `barber_backup` | backup (`pg_dump`) | só leitura de tudo (`pg_read_all_data`, ignora RLS); NOLOGIN sem senha |
 
 Criados por `infra/postgres/init/01-roles.sh` (idempotente).
 

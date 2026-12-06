@@ -10,6 +10,7 @@ export interface RolePasswords {
   migrator: string;
   app: string;
   worker: string;
+  backup?: string;
 }
 
 const ident = (s: string) => `"${s.replace(/"/g, '""')}"`;
@@ -24,6 +25,7 @@ export async function setupRolesAndDatabase(superuserUrl: string, db: string, pw
       ["barber_app", pw.app, "NOSUPERUSER NOCREATEROLE NOCREATEDB NOBYPASSRLS"],
       ["barber_worker", pw.worker, "NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS"],
       ["barber_definer", null, "NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS"],
+      ["barber_backup", pw.backup ?? null, "NOSUPERUSER NOCREATEROLE NOCREATEDB BYPASSRLS"],
     ];
     for (const [name, password, attrs] of roles) {
       const exists = await admin.query(`select 1 from pg_roles where rolname = $1`, [name]);
@@ -32,6 +34,7 @@ export async function setupRolesAndDatabase(superuserUrl: string, db: string, pw
       await admin.query(`CREATE ROLE ${ident(name)} ${login} ${attrs}`);
     }
     await admin.query(`GRANT barber_definer TO barber_migrator`);
+    await admin.query(`GRANT pg_read_all_data TO barber_backup`);
     const dbExists = await admin.query(`select 1 from pg_database where datname = $1`, [db]);
     if (!dbExists.rowCount) await admin.query(`CREATE DATABASE ${ident(db)} OWNER barber_migrator`);
   } finally {
@@ -45,7 +48,7 @@ export async function setupRolesAndDatabase(superuserUrl: string, db: string, pw
   try {
     await inDb.query(`
       REVOKE ALL ON DATABASE ${ident(db)} FROM PUBLIC;
-      GRANT CONNECT ON DATABASE ${ident(db)} TO barber_app, barber_worker;
+      GRANT CONNECT ON DATABASE ${ident(db)} TO barber_app, barber_worker, barber_backup;
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       ALTER SCHEMA public OWNER TO barber_migrator;
     `);
@@ -57,7 +60,7 @@ export async function setupRolesAndDatabase(superuserUrl: string, db: string, pw
 // Uso direto (CI no Windows): TEST_SUPERUSER_URL=... tsx test/setup-roles.ts barber
 if (isMain(import.meta.url)) {
   const superuser = process.env.TEST_SUPERUSER_URL ?? "postgres://postgres:postgres@localhost:5432/postgres";
-  setupRolesAndDatabase(superuser, process.argv[2] ?? "barber", { migrator: "migrator", app: "app", worker: "worker" })
+  setupRolesAndDatabase(superuser, process.argv[2] ?? "barber", { migrator: "migrator", app: "app", worker: "worker", backup: "backup" })
     .then(() => console.log("papéis e banco prontos"))
     .catch((err: unknown) => {
       console.error(err);
