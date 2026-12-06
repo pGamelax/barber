@@ -33,6 +33,10 @@ Quem roubar a VPS ou o bucket não consegue ler nenhum backup.
    `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token só leitura), `R2_BACKUP_BUCKET`,
    `BACKUP_AGE_IDENTITY` (conteúdo da chave privada).
 
+## Versões
+
+`pg_dump`/`pg_restore` precisam ser da **mesma versão principal do servidor (16)**. Ferramentas mais novas gravam parâmetros que o PostgreSQL 16 não reconhece (`transaction_timeout`). Por isso backup, restauração e testes rodam sempre dentro da imagem `infra/backup` (base `postgres:16`).
+
 ## Rodar o backup
 
 ```bash

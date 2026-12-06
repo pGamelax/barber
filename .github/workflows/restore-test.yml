@@ -48,13 +48,16 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.cfg.outputs.skip != 'true'
-      - name: Ferramentas
+      - name: Imagem de backup (pg_restore 16 + age + rclone, mesmas versões da VPS)
         if: steps.cfg.outputs.skip != 'true'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq age rclone
+        run: docker build -t barber-backup infra/backup
       - name: Backup recente (menos de 26 h)
         if: steps.cfg.outputs.skip != 'true'
         run: |
-          latest="$(rclone lsf "r2:$BUCKET/db" --include '*.dump.age' | sort | tail -n 1)"
+          latest="$(docker run --rm --entrypoint rclone \
+            -e RCLONE_CONFIG_R2_TYPE -e RCLONE_CONFIG_R2_PROVIDER -e RCLONE_CONFIG_R2_ACCESS_KEY_ID \
+            -e RCLONE_CONFIG_R2_SECRET_ACCESS_KEY -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_R2_NO_CHECK_BUCKET \
+            barber-backup lsf "r2:$BUCKET/db" --include '*.dump.age' | sort | tail -n 1)"
           [ -n "$latest" ] || { echo "::error::nenhum backup no bucket"; exit 1; }
           ts="$(echo "$latest" | grep -oE '[0-9]{8}T[0-9]{6}Z')"
           age_h=$(( ( $(date -u +%s) - $(date -u -d "${ts:0:4}-${ts:4:2}-${ts:6:2}T${ts:9:2}:${ts:11:2}:${ts:13:2}Z" +%s) ) / 3600 ))
@@ -65,9 +68,14 @@ jobs:
         env:
           BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
         run: |
-          umask 077 && printf '%s\n' "$BACKUP_AGE_IDENTITY" > "$RUNNER_TEMP/key.txt"
-          PGUSER=postgres BARBER_DB=restored BARBER_MIGRATOR_PASSWORD=x BARBER_APP_PASSWORD=x BARBER_WORKER_PASSWORD=x \
-            ./infra/postgres/init/01-roles.sh > /dev/null
-          PGUSER=postgres RESTORE_DB=restored BACKUP_AGE_IDENTITY_FILE="$RUNNER_TEMP/key.txt" BACKUP_SOURCE="r2:$BUCKET/db" \
-            ./infra/backup/restore.sh
+          umask 077 && printf '%s\n' "$BACKUP_AGE_IDENTITY" > "$RUNNER_TEMP/key.txt" && chmod 644 "$RUNNER_TEMP/key.txt"
+          docker run --rm --network host --user root -v "$PWD:/repo" -v "$RUNNER_TEMP:/secrets:ro" -w /repo \
+            -e PGHOST -e PGPASSWORD -e PGUSER=postgres \
+            -e RCLONE_CONFIG_R2_TYPE -e RCLONE_CONFIG_R2_PROVIDER -e RCLONE_CONFIG_R2_ACCESS_KEY_ID \
+            -e RCLONE_CONFIG_R2_SECRET_ACCESS_KEY -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_R2_NO_CHECK_BUCKET \
+            --entrypoint bash barber-backup -c '
+              BARBER_DB=restored BARBER_MIGRATOR_PASSWORD=x BARBER_APP_PASSWORD=x BARBER_WORKER_PASSWORD=x \
+                ./infra/postgres/init/01-roles.sh > /dev/null
+              RESTORE_DB=restored BACKUP_AGE_IDENTITY_FILE=/secrets/key.txt BACKUP_SOURCE="r2:'"$BUCKET"'/db" \
+                ./infra/backup/restore.sh'
           rm -f "$RUNNER_TEMP/key.txt"

@@ -163,7 +163,8 @@ jobs:
             BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-1234 TRUSTED_ORIGINS=http://localhost:8081,http://localhost:3000 \
             REQUIRE_EMAIL_VERIFICATION=true LOG_LEVEL=warn nohup node --import tsx src/main.ts > /tmp/api.log 2>&1 &
           DATABASE_URL=postgres://barber_worker:worker@localhost:5432/barber nohup node --import tsx src/worker.ts > /tmp/worker.log 2>&1 &
-          cd ../.. && nohup node scripts/serve-static.mjs apps/mobile/dist 8081 > /tmp/web.log 2>&1 &
+          cd ../..
+          nohup node scripts/serve-static.mjs apps/mobile/dist 8081 > /tmp/web.log 2>&1 &
           nohup node scripts/serve-static.mjs apps/admin/out 3000 > /tmp/admin.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS localhost:3333/ready && curl -fsS -o /dev/null localhost:8081 && curl -fsS -o /dev/null localhost:3000 && break; sleep 1; done
       - name: E2E no Chrome
@@ -265,27 +266,31 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Ferramentas (age, cliente PostgreSQL 16)
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq age
-          pg_dump --version
+      - name: Imagem do backup (pg_dump 16 + age + rclone)
+        # Ferramentas na mesma versão do servidor: o pg_dump mais novo do runner gera
+        # parâmetros que o PostgreSQL 16 não entende na restauração.
+        run: docker build -t barber-backup:ci infra/backup
       - name: Banco com dados (testes da API populam o banco barber_test)
         env:
           TEST_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
         run: |
           PGUSER=postgres ./infra/postgres/init/01-roles.sh
           pnpm --filter @barber/api test
-      - name: Backup e restauração
-        run: SOURCE_DB=barber_test ./infra/backup/test-backup.sh
-      - name: Imagem do backup gera um arquivo válido
+      - name: Backup e restauração (dentro da imagem de backup)
         run: |
-          docker build -t barber-backup:ci infra/backup
-          age-keygen -o /tmp/key.txt 2> /tmp/pub.txt
+          docker run --rm --network host --user root -v "$PWD:/repo" -w /repo \
+            -e PGHOST=localhost -e PGPASSWORD=postgres -e BARBER_BACKUP_PASSWORD=backup -e SOURCE_DB=barber_test \
+            -e BARBER_MIGRATOR_PASSWORD=migrator -e BARBER_APP_PASSWORD=app -e BARBER_WORKER_PASSWORD=worker \
+            --entrypoint bash barber-backup:ci infra/backup/test-backup.sh
+      - name: Imagem do backup gera um arquivo válido (como na VPS)
+        run: |
+          docker run --rm --entrypoint age-keygen -v /tmp:/out --user root barber-backup:ci -o /out/key.txt 2> /tmp/pub.txt
           mkdir -p /tmp/out && chmod 777 /tmp/out
           docker run --rm --network host -v /tmp/out:/backups \
             -e PGHOST=localhost -e PGUSER=barber_backup -e PGPASSWORD=backup -e PGDATABASE=barber_test \
             -e BACKUP_AGE_RECIPIENT="$(grep -o 'age1[a-z0-9]*' /tmp/pub.txt)" -e BACKUP_DEST=/backups \
             barber-backup:ci
           f="$(ls /tmp/out/*.dump.age)"
-          age -d -i /tmp/key.txt "$f" | pg_restore --list > /dev/null
+          docker run --rm --user root -v /tmp:/tmp --entrypoint bash barber-backup:ci \
+            -c "age -d -i /tmp/key.txt '$f' | pg_restore --list > /dev/null"
           echo "imagem ok: $(basename "$f")"
