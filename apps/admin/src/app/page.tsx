@@ -62,7 +62,7 @@ export default function Organizations() {
           state.orgs.length === 0 ? (
             <p className="text-muted">Nenhuma barbearia cadastrada ainda.</p>
           ) : (
-            <div className="overflow-x-auto rounded-[14px] border border-line bg-white">
+            <div className="overflow-x-auto rounded-[14px] border border-line bg-surface">
               <table className="w-full text-left text-sm" data-testid="orgs">
                 <thead className="border-b border-line text-xs uppercase tracking-wider text-muted">
                   <tr>
@@ -76,7 +76,7 @@ export default function Organizations() {
                 <tbody>
                   {state.orgs.map((o) => (
                     <tr key={o.id} className="border-b border-line last:border-0">
-                      <td className="px-5 py-3 font-medium text-ink">{o.name}</td>
+                      <td className="px-5 py-3 font-medium text-cream">{o.name}</td>
                       <td className="px-5 py-3 text-muted">/{o.slug}</td>
                       <td className="px-5 py-3">{o.status === "active" ? "Ativa" : "Suspensa"}</td>
                       <td className="px-5 py-3">{o.isPublished ? "Publicada" : "Rascunho"}</td>

@@ -14,10 +14,10 @@ interface Props {
 }
 
 const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.ink, fg: colors.surface, border: colors.ink },
-  secondary: { bg: colors.surface, fg: colors.ink, border: colors.line },
-  ghost: { bg: "transparent", fg: colors.brass, border: "transparent" },
-  danger: { bg: colors.danger, fg: colors.surface, border: colors.danger },
+  primary: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
+  secondary: { bg: "transparent", fg: colors.text, border: colors.lineStrong },
+  ghost: { bg: "transparent", fg: colors.accent, border: "transparent" },
+  danger: { bg: colors.danger, fg: colors.bg, border: colors.danger },
 };
 
 export function Button({ label, onPress, variant = "primary", loading, disabled, testID }: Props) {

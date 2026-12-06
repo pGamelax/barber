@@ -39,8 +39,8 @@ export function Card({ children, onPress, testID, accessibilityLabel }: { childr
 }
 
 export function Banner({ tone, children, testID }: { tone: "error" | "info" | "success"; children: ReactNode; testID?: string }) {
-  const bg = tone === "error" ? colors.dangerSoft : tone === "success" ? colors.successSoft : colors.brassSoft;
-  const fg = tone === "error" ? colors.danger : tone === "success" ? colors.success : colors.inkSoft;
+  const bg = tone === "error" ? colors.dangerSoft : tone === "success" ? colors.successSoft : colors.surfaceRaised;
+  const fg = tone === "error" ? colors.danger : tone === "success" ? colors.success : colors.textSoft;
   return (
     <View style={[styles.banner, { backgroundColor: bg }]} accessibilityRole="alert" testID={testID}>
       <Text variant="small" style={{ color: fg }}>
@@ -59,7 +59,7 @@ export function Brand() {
           <View key={i} style={styles.stripe} />
         ))}
       </View>
-      <Text variant="eyebrow" style={{ color: colors.ink }}>
+      <Text variant="eyebrow" style={{ color: colors.text }}>
         Barber
       </Text>
     </View>
@@ -78,9 +78,9 @@ const styles = StyleSheet.create({
     padding: space.xl,
     gap: space.sm,
   },
-  cardActive: { borderColor: colors.brass },
+  cardActive: { borderColor: colors.accent, backgroundColor: colors.surfaceRaised },
   banner: { borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   brand: { flexDirection: "row", alignItems: "center", gap: space.sm },
   stripes: { flexDirection: "row", gap: 3 },
-  stripe: { width: 4, height: 16, backgroundColor: colors.brass, borderRadius: 1, transform: [{ skewX: "-20deg" }] },
+  stripe: { width: 4, height: 16, backgroundColor: colors.accent, borderRadius: 1, transform: [{ skewX: "-20deg" }] },
 });

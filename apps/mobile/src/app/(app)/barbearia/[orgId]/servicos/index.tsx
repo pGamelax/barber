@@ -120,9 +120,9 @@ function Arrow({ glyph, label, onPress, disabled, testID }: { glyph: string; lab
       aria-disabled={!!disabled}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.arrow, disabled && { opacity: 0.3 }, pressed && { backgroundColor: colors.brassSoft }]}
+      style={({ pressed }) => [styles.arrow, disabled && { opacity: 0.3 }, pressed && { backgroundColor: colors.surfaceRaised }]}
     >
-      <Text style={{ fontSize: 18, color: colors.ink }}>{glyph}</Text>
+      <Text style={{ fontSize: 18, color: colors.text }}>{glyph}</Text>
     </Pressable>
   );
 }
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   nameRow: { flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" },
-  badge: { backgroundColor: colors.line, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 1 },
+  badge: { backgroundColor: colors.surfaceRaised, borderRadius: radius.pill, paddingHorizontal: space.sm, paddingVertical: 1 },
   actions: { flexDirection: "row", alignItems: "center", gap: space.xs },
-  arrow: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.line },
+  arrow: { width: 40, height: 40, borderRadius: radius.md, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.lineStrong },
 });

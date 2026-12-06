@@ -1,21 +1,29 @@
 @import "tailwindcss";
 
-/* Mesmos tokens do app (apps/mobile/src/ui/theme.ts). */
+/* Mesmo tema do app (apps/mobile/src/ui/theme.ts, ADR-037): 60% grafite, 30% creme, 10% verde. */
 @theme {
-  --color-paper: #f4f1ec;
-  --color-ink: #1f1d1a;
-  --color-ink-soft: #3a3631;
-  --color-muted: #6b665e;
-  --color-line: #e3ddd3;
-  --color-brass: #8a6a2f;
-  --color-brass-soft: #efe6d4;
-  --color-danger: #a3362a;
-  --color-danger-soft: #f6e3e0;
+  --color-bg: #15171c;
+  --color-surface: #1f2125;
+  --color-raised: #28292b;
+  --color-line: #363738;
+  --color-line-strong: #716e68;
+  --color-cream: #e6dcc8;
+  --color-soft: #c7beae;
+  --color-muted: #979187;
+  --color-accent: #3be38b;
+  --color-on-accent: #15171c;
+  --color-accent-soft: #1a2f29;
+  --color-danger: #ff8a80;
+  --color-danger-soft: #3a2427;
   --font-display: Georgia, "Times New Roman", serif;
 }
 
+:root {
+  color-scheme: dark;
+}
+
 body {
-  background: var(--color-paper);
-  color: var(--color-ink-soft);
+  background: var(--color-bg);
+  color: var(--color-soft);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
