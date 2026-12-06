@@ -25,6 +25,7 @@ import { organizationsRoutes } from "./modules/organizations/routes.js";
 import { servicesRoutes } from "./modules/services/routes.js";
 import { staffRoutes } from "./modules/staff/routes.js";
 import { scheduleRoutes } from "./modules/schedule/routes.js";
+import { agendaRoutes } from "./modules/agenda/routes.js";
 import { AppError, mapDatabaseError } from "./shared/errors.js";
 
 export interface AppDeps {
@@ -109,6 +110,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(servicesRoutes(deps, guards));
   await app.register(staffRoutes(deps, guards));
   await app.register(scheduleRoutes(deps, guards));
+  await app.register(agendaRoutes(deps, guards));
   await app.register(adminRoutes(deps, guards));
   await app.register(addressRoutes(deps.cep ?? new CepService(), guards));
 
