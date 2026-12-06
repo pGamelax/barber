@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { isoToBr, summarizeWeek, useDeleteTimeOff, useSchedule, useSetBusinessHours, useTimeOff } from "@/features/schedule";
 import { goBack } from "@/features/session";
 import { validateWeek, WeekEditor, type DraftRange } from "@/features/WeekEditor";
-import { Avatar, Banner, Button, colors, Fab, Icon, radius, Screen, ScreenHeader, Segmented, space, TabBarInsetContext, Tag, Text } from "@/ui";
+import { Avatar, Banner, Button, colors, Fab, Icon, radius, Screen, ScreenHeader, Segmented, space, TabBarInsetContext, Tag, Text, LoadError } from "@/ui";
 
 type Section = "barbearia" | "profissionais" | "folgas";
 /** Sugestão para quem ainda não cadastrou: segunda a sábado, 9h às 19h (só vale ao salvar). */
@@ -59,7 +59,7 @@ export default function Hours() {
             { value: "folgas", label: items.length ? `Folgas · ${items.length}` : "Folgas" },
           ]}
         />
-        {schedule.isError ? <Banner tone="error">Não foi possível carregar os horários.</Banner> : null}
+        {schedule.isError ? <LoadError error={schedule.error} fallback="Não foi possível carregar os horários." onRetry={() => void schedule.refetch()} /> : null}
         {schedule.isPending ? <Text>Carregando…</Text> : null}
 
         {s && draft && section === "barbearia" ? (

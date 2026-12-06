@@ -380,8 +380,47 @@ try {
   step("fechamento da barbearia (Natal), bloqueio de um profissional e remoção");
 
   await tab(page, "index");
-  await page.waitForFunction(() => document.querySelector('[data-testid="step-horarios"]')?.getAttribute("aria-label")?.endsWith("feito"), null, { timeout: 10_000 });
-  step("'Hoje' marca os horários como feitos");
+  await page.getByTestId("setup-steps").filter({ visible: true }).waitFor({ state: "detached", timeout: 10_000 });
+  step("com dados, serviços, equipe e horários prontos, 'Hoje' tira o passo a passo");
+
+  // Fase 3, entrega 1: agenda. Uma quarta-feira à frente (Marcos atende de terça a sábado).
+  let wed = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  do {
+    const t = new Date(`${wed}T12:00:00Z`);
+    t.setUTCDate(t.getUTCDate() + 1);
+    wed = t.toISOString().slice(0, 10);
+  } while (new Date(`${wed}T12:00:00Z`).getUTCDay() !== 3);
+  await tab(page, "agenda");
+  if (!(await (await byTestId(page, "agenda-date")).textContent())?.startsWith("Hoje")) throw new Error("agenda não abre em hoje");
+  await (await byTestId(page, "new-appointment")).click();
+  await (await byTestId(page, "na-services-Barba")).click();
+  await page.getByRole("radio", { name: pro }).filter({ visible: true }).click();
+  await (await byTestId(page, `na-day-${wed}`)).click();
+  await (await byTestId(page, "na-slot-10:00")).click();
+  if (!(await (await byTestId(page, "na-summary")).textContent())?.includes("20 min")) throw new Error("resumo do serviço");
+  await (await byTestId(page, "na-customer")).fill("Ana Souza");
+  await (await byTestId(page, "na-new-phone")).fill("11 97777-6666");
+  await (await byTestId(page, "na-submit")).click();
+  await (await byTestId(page, `appt-Ana Souza-10:00`)).click();
+  if ((await (await byTestId(page, "appt-status")).textContent()) !== "Confirmado") throw new Error("status do agendamento");
+  if (await page.getByTestId("status-completed").filter({ visible: true }).count()) throw new Error("concluir antes da hora");
+  step("agendamento manual: serviço, profissional que faz, dia, horário livre e cliente novo");
+  await page.screenshot({ path: `${SHOTS}15-agendamento-desktop.png` });
+
+  await (await byTestId(page, "status-cancelled")).click();
+  await (await byTestId(page, "cancel-reason")).fill("Cliente pediu");
+  await (await byTestId(page, "cancel-confirm")).click();
+  await (await byTestId(page, `filter-${pro}`)).click();
+  await (await byTestId(page, `free-${pro}-09:00`)).click();
+  await (await byTestId(page, "na-services-Barba")).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="na-slot-09:00"]')?.getAttribute("aria-checked") === "true", null, { timeout: 10_000 });
+  await (await byTestId(page, "na-customer")).fill("Ana");
+  await (await byTestId(page, "na-customer-Ana Souza")).click();
+  await (await byTestId(page, "na-submit")).click();
+  await byTestId(page, `appt-Ana Souza-09:00`);
+  if (!(await (await byTestId(page, `appt-Ana Souza-10:00`)).textContent())?.includes("Cancelado")) throw new Error("cancelado some da agenda");
+  step("cancelar libera o horário; tocar num trecho livre agenda ali, com cliente que já veio");
+  await page.screenshot({ path: `${SHOTS}16-agenda-desktop.png`, fullPage: true });
 
   await page.goto(WEB);
   if ((await (await byTestId(page, "org-title")).textContent()) !== shopName) throw new Error("início não voltou para a última barbearia");
@@ -412,8 +451,9 @@ try {
   await byTestId(page, "day-1");
   await page.screenshot({ path: `${SHOTS}14-horarios-celular.png` });
   await tab(page, "agenda");
-  await byTestId(page, "coming-soon");
-  step("layout de celular: abas em pílula, Mais, Serviços e Agenda (em breve)");
+  await byTestId(page, "agenda-date");
+  await page.screenshot({ path: `${SHOTS}17-agenda-celular.png` });
+  step("layout de celular: abas em pílula, Mais, Serviços, Horários e Agenda");
 
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto(`${WEB}/conta`);

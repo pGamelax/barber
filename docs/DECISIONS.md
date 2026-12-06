@@ -9,6 +9,29 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-045 — Agendamento pelo cliente: leituras públicas, gravação no escopo da barbearia
+**Status:** Aprovada (2026-12-06, dentro da Fase 3 aprovada)
+**Leitura pública** (`/v1/public/orgs/:slug`, escopo `public`): só barbearias publicadas com assinatura válida (RLS `public_read` + `app.published_org_ids()`). Profissionais aparecem se aceitam agendamento online e fazem ao menos um serviço ativo. A ocupação vem de `app.public_busy()` (SECURITY DEFINER): **só intervalos** (profissional, início, fim), sem cliente, serviço, valor ou motivo, e nada de barbearia não publicada.
+**Horários para o cliente:** mesmo motor da gestão, com antecedência mínima e horizonte da barbearia. "Qualquer profissional" devolve, para cada horário, quem pode atender; ao agendar, vai para o menos ocupado no dia e, se outro cliente levar aquele profissional no mesmo instante, tenta o próximo (savepoint), antes de responder `409 SLOT_UNAVAILABLE`.
+**Gravação:** depois de a API conferir barbearia publicada, horário oferecido, e-mail confirmado e `Idempotency-Key`, o agendamento é gravado no escopo `tenant` da barbearia (o cliente não tem política de escrita própria), pelo `insertAppointment()` (ADR-038). O cliente fica ligado à conta (`customers.user_id`, um por barbearia). Status: confirmado ou aguardando, conforme a barbearia (P-05). Origem `direct_link`.
+**Idempotência:** `booking_idempotency (organization_id, user_id, key)`; a mesma chave devolve o mesmo agendamento, inclusive em pedidos simultâneos (o segundo desfaz a própria transação e lê o do primeiro).
+**Meus horários e cancelamento:** leitura no escopo `customer` (só os próprios, com nome da barbearia e do profissional via `app.current_customer_org_ids()`); cancelamento pelo cliente até `cancellation_window_minutes` antes do início (P-04), gravado no escopo da barbearia com auditoria.
+**Banco desatualizado:** tabela/coluna inexistente (migration não aplicada) responde `503 DATABASE_OUTDATED` com a instrução `pnpm db:migrate` fora de produção.
+
+### ADR-044 — Regras da agenda na gestão
+**Status:** Aprovada (2026-12-06, dentro da Fase 3 aprovada; ajustável pelo responsável pelo produto)
+**Horários livres:** função pura (`modules/scheduling`) com conversão de fuso própria (Intl, sem dependência): funcionamento ∩ jornada − folgas/bloqueios − agendamentos ativos; inícios na grade do relógio local (`booking_slot_interval_minutes`); a ocupação inteira (serviços em sequência + intervalo do último, P-08) precisa caber numa janela livre. Hora inexistente no horário de verão não é oferecida.
+**Agendamento pela equipe:** dono e gerente. Precisa caber no horário de trabalho do profissional naquele dia; sem antecedência mínima nem horizonte, mas nunca no passado. Agendar fora do horário (P-20) fica para depois. Entra como **confirmado**. Preço e duração vêm do catálogo no momento e ficam gravados (`appointment_services`).
+**Cliente na gestão:** escolhido por busca (nome, e-mail ou parte do telefone) ou criado na hora; mesmo telefone na mesma barbearia reaproveita o cadastro em vez de duplicar.
+**Quem vê e muda:** dono e gerente veem todos os profissionais e mudam qualquer status. Barbeiro vê só a própria agenda (P-21), confirma pendentes e marca concluído/não compareceu nos próprios atendimentos; não cancela nem agenda pela gestão. Concluir e "não compareceu" só a partir do horário de início. O banco continua validando as transições (trigger).
+
+### ADR-043 — App do cliente em Expo (web + celular), no lugar da página Next.js
+**Status:** Aprovada (2026-12-06, proposta pelo responsável pelo produto)
+**Decisão:** o agendamento pelo cliente é um segundo app Expo (`apps/cliente`), exportado para web (o link que a barbearia divulga, sem instalar nada) e, mais tarde, publicado nas lojas. Substitui o `apps/web` em Next.js previsto no P-14. Os dois apps (gestão e cliente) compartilham tema e componentes num pacote do monorepo.
+**Cuidados:** (1) prévia do link (WhatsApp/Instagram): o servidor entrega a página de cada barbearia já com título, cidade e imagem nas meta tags Open Graph; (2) peso: o app do cliente fica enxuto (meta: < 350 KB de JS compactado na primeira abertura); (3) SEO de busca orgânica fica abaixo de uma página renderizada no servidor — aceitável enquanto o cliente chega pelo link da barbearia; reavaliar no marketplace.
+**Identificação do cliente (P-16):** conta com e-mail e senha agora; "Entrar com Google" em seguida (depende de configurar o OAuth). Sem agendamento anônimo.
+**Regras de agendamento adotadas como recomendado:** confirmação automática por padrão, configurável (P-05); cliente cancela sozinho até 2 h antes, configurável (P-04, sem estorno enquanto o pagamento for presencial).
+
 ### ADR-042 — Regras de horários (funcionamento, jornadas, folgas e bloqueios)
 **Status:** Aprovada (2026-12-06, recomendações aceitas pelo responsável pelo produto)
 **Funcionamento:** faixas semanais por dia (várias por dia, ex.: 9–12 e 13–19), em hora local do fuso da barbearia, de 5 em 5 minutos, até 24:00. Dia sem faixa = fechado. Faixas do mesmo dia não se sobrepõem: o banco recusa (`EXCLUDE … tsrange '[)'`), e encostar é permitido.
@@ -218,12 +241,12 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-09 | Geocodificação e mapas | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
 | P-21 | Dados de clientes visíveis ao barbeiro | Nome, telefone e observações dos clientes com agendamento com ele | 🟡 Fase 2 |
 | P-23 | OWNER ler auditoria da própria organização | Sim, somente leitura | 🟡 Fase 2 |
-| P-14 | Agendamento pela web pública | Sim, sem exigir instalação do app | 🟡 Fase 3 |
+| P-14 | Agendamento pela web pública | **Aprovado (ADR-043):** sim, pelo app do cliente em Expo exportado para web | ✅ Fase 3 |
 | P-07 | Vários serviços por agendamento | Sim, um profissional, em sequência | 🟡 Fase 4 |
-| P-05 | Confirmação automática | Configurável; padrão automática | 🟡 Fase 4 |
+| P-05 | Confirmação automática | **Aprovado (ADR-043):** configurável; padrão automática | ✅ Fase 3 |
 | P-06 | Expiração de pendentes de pagamento | 15 minutos (PIX) | 🟡 Fase 4 |
 | P-20 | Agendamento manual fora do horário | Só OWNER/MANAGER com confirmação; sobreposição nunca | 🟡 Fase 4 |
-| P-04 | Cancelamento e estorno | Janela padrão de 2 h, configurável; estorno integral dentro da janela | 🟡 Fase 4/5 |
+| P-04 | Cancelamento e estorno | **Cancelamento aprovado (ADR-043):** janela padrão de 2 h, configurável. Estorno (integral dentro da janela) fica para a Fase 5 | 🟡 Fase 5 (estorno) |
 | P-01 | Gateway de pagamento | Avaliar Asaas e Mercado Pago (PIX, cartão, split, recorrência); Pagar.me e Stripe como alternativas | 🟡 Fase 5 |
 | P-02 | Quem recebe o pagamento do cliente | A barbearia diretamente (subconta/split); validar com contador/jurídico | 🟡 Fase 5 |
 | P-12 | Inadimplência | Carência de 7 dias; depois oculto no marketplace, sem agendamento online, painel somente leitura; dados preservados | 🟡 Fase 5 |

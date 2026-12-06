@@ -469,3 +469,47 @@ export const availabilityExceptions = pgTable(
     index("availability_exceptions_barber_idx").on(t.barberId, t.startsAt),
   ],
 );
+
+/** Serviços de um agendamento, com o preço e a duração do momento (snapshot; P-07: em sequência). */
+export const appointmentServices = pgTable(
+  "appointment_services",
+  {
+    appointmentId: uuid("appointment_id").notNull(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    serviceId: uuid("service_id").notNull(),
+    position: smallint("position").notNull(),
+    serviceName: text("service_name").notNull(),
+    durationMinutes: smallint("duration_minutes").notNull(),
+    bufferAfterMinutes: smallint("buffer_after_minutes").notNull(),
+    priceCents: integer("price_cents").notNull(),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ name: "appointment_services_pkey", columns: [t.appointmentId, t.position] }),
+    foreignKey({ name: "appointment_services_appointment_fk", columns: [t.appointmentId, t.organizationId], foreignColumns: [appointments.id, appointments.organizationId] }),
+    foreignKey({ name: "appointment_services_service_fk", columns: [t.serviceId, t.organizationId], foreignColumns: [services.id, services.organizationId] }),
+    check("appointment_services_values", sql`${t.durationMinutes} > 0 and ${t.bufferAfterMinutes} >= 0 and ${t.priceCents} >= 0 and ${t.position} >= 0`),
+    index("appointment_services_org_idx").on(t.organizationId),
+    index("appointment_services_service_idx").on(t.serviceId),
+  ],
+);
+
+/**
+ * Idempotência do agendamento pelo cliente (DATABASE §8.3): a mesma chave do mesmo usuário na
+ * mesma barbearia devolve o mesmo agendamento em vez de criar outro.
+ */
+export const bookingIdempotency = pgTable(
+  "booking_idempotency",
+  {
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    key: text("key").notNull(),
+    appointmentId: uuid("appointment_id").notNull(),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ name: "booking_idempotency_pkey", columns: [t.organizationId, t.userId, t.key] }),
+    foreignKey({ name: "booking_idempotency_appointment_fk", columns: [t.appointmentId, t.organizationId], foreignColumns: [appointments.id, appointments.organizationId] }),
+    check("booking_idempotency_key", sql`char_length(${t.key}) between 8 and 128`),
+  ],
+);

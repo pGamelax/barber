@@ -21,6 +21,8 @@ const TENANT_TABLES = [
   "business_hours",
   "barber_availability",
   "availability_exceptions",
+  "appointment_services",
+  "booking_idempotency",
 ];
 
 let su: pg.Pool;

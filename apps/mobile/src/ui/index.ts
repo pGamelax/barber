@@ -5,5 +5,5 @@ export { TextField } from "./TextField";
 export { colors, space, radius } from "./theme";
 export { ChoiceChips, MultiChips, Section, SelectField, ToggleRow } from "./Form";
 export { Avatar, Fab, Icon, IconButton, initials, MenuRow, ScreenHeader, Segmented, Tag, type IconName } from "./Kit";
-export { TabBarInsetContext } from "./Layout";
+export { LoadError, TabBarInsetContext } from "./Layout";
 export { fonts } from "./theme";

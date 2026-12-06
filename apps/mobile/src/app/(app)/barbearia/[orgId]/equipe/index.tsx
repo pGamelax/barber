@@ -25,6 +25,7 @@ import {
   Tag,
   Text,
   useIsWide,
+  LoadError,
 } from "@/ui";
 
 type Section = "profissionais" | "acesso" | "convites";
@@ -121,9 +122,7 @@ export default function TeamScreen() {
           ligar “Gerentes cuidam da equipe” em Dados e regras.
         </Banner>
       ) : null}
-      {team.isError ? (
-        <Banner tone="error">Não foi possível carregar a equipe.</Banner>
-      ) : null}
+      {team.isError ? <LoadError error={team.error} fallback="Não foi possível carregar a equipe." onRetry={() => void team.refetch()} /> : null}
       {error ? <Banner tone="error">{error.message}</Banner> : null}
       {team.isPending ? <Text>Carregando…</Text> : null}
 

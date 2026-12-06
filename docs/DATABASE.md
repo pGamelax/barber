@@ -248,7 +248,7 @@ A constraint de exclusão é criada em migration SQL customizada (o drizzle-kit 
 
 Índices: `(organization_id, starts_at)`, `(barber_id, starts_at)`, `(customer_id, starts_at desc)`, `(expires_at) where status = 'pending'`.
 
-**`appointment_services`** — `appointment_id`, `organization_id`, `service_id`, snapshots (`service_name`, `duration_minutes`, `buffer_after_minutes`, `price_cents`), `position`. Um agendamento = um profissional, um ou mais serviços em sequência (P-07).
+**`appointment_services`** — `appointment_id`, `organization_id`, `service_id`, snapshots (`service_name`, `duration_minutes`, `buffer_after_minutes`, `price_cents`), `position`. Um agendamento = um profissional, um ou mais serviços em sequência (P-07). Implementado em `0009`/`0010`: PK `(appointment_id, position)`, FKs compostas para `appointments` e `services`, RLS forçada (equipe da barbearia; cliente lê os dos próprios agendamentos), só `SELECT`/`INSERT` para a API (snapshot não muda).
 
 **`appointment_status_history`** — `appointment_id`, `organization_id`, `from_status`, `to_status`, `changed_by`, `reason`, `created_at`. Preenchida por trigger em toda transição.
 

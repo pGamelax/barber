@@ -81,11 +81,22 @@ export async function seedOrg(
   );
   // Um agendamento distante no futuro, para que todas as tabelas de tenant tenham linhas.
   const far = new Date(Date.now() + 365 * 864e5);
-  await su.query(
+  const appt = await su.query(
     `insert into appointments (organization_id, barber_id, customer_id, source, status, starts_at, ends_at, blocked_until, total_price_cents)
-     values ($1, $2, $3, 'manual', 'confirmed', $4, $5, $5, 5000)`,
+     values ($1, $2, $3, 'manual', 'confirmed', $4, $5, $5, 5000) returning id`,
     [orgId, barberId, customerId, far, new Date(far.getTime() + 30 * 6e4)],
   );
+  await su.query(
+    `insert into appointment_services (appointment_id, organization_id, service_id, position, service_name, duration_minutes, buffer_after_minutes, price_cents)
+     values ($1, $2, $3, 0, 'Corte', 30, 0, 5000)`,
+    [appt.rows[0].id, orgId, serviceId],
+  );
+  await su.query(`insert into booking_idempotency (organization_id, user_id, key, appointment_id) values ($1, $2, $3, $4)`, [
+    orgId,
+    ownerId,
+    `seed-key-${unique()}`,
+    appt.rows[0].id,
+  ]);
   return { orgId, ownerId, barberId, customerId, serviceId };
 }
 

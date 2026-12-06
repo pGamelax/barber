@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useOrganization } from "@/features/organizations";
+import { formatBRL } from "@barber/shared";
+import { todayIn, useAgenda } from "@/features/agenda";
 import { useSchedule } from "@/features/schedule";
 import { useServices } from "@/features/services";
 import { useTeam } from "@/features/team";
@@ -19,6 +21,7 @@ export default function Today() {
   const staff = org.data ? org.data.myRole !== "barber" : false;
   const team = useTeam(staff ? orgId : undefined);
   const schedule = useSchedule(staff ? orgId : undefined);
+  const agenda = useAgenda(orgId, org.data ? todayIn(org.data.timezone) : undefined);
   const wide = useIsWide();
 
   const o = org.data;
@@ -43,6 +46,17 @@ export default function Today() {
   ];
   const next = steps.find((s) => !s.done && !s.soon);
   const doneCount = steps.filter((s) => s.done).length;
+
+  // Dia de hoje a partir da agenda real.
+  const now = Date.now();
+  const todays = (agenda.data?.barbers ?? []).flatMap((b) => b.appointments.map((a) => ({ a, barber: b.displayName })));
+  const live = todays.filter(({ a }) => a.status === "confirmed" || a.status === "pending" || a.status === "completed");
+  const upcoming = live
+    .filter(({ a }) => a.status !== "completed" && Date.parse(a.endsAt) > now)
+    .sort((x, y) => x.a.startsAt.localeCompare(y.a.startsAt))[0];
+  const expected = live.reduce((n, { a }) => n + a.totalPriceCents, 0);
+  const minutesTo = upcoming ? Math.round((Date.parse(upcoming.a.startsAt) - now) / 60_000) : 0;
+  const whenLabel = !upcoming ? "" : minutesTo <= 0 ? "agora" : minutesTo < 60 ? `em ${minutesTo} min` : `às ${upcoming.a.startTime}`;
 
   return (
     <Screen width="wide">
@@ -85,7 +99,26 @@ export default function Today() {
 
       <View style={[styles.columns, wide && { flexDirection: "row", alignItems: "flex-start" }]}>
         <View style={{ flex: wide ? 3 : undefined, gap: space.lg }}>
-          {staff ? (
+          {upcoming ? (
+            <Pressable
+              testID="next-appointment"
+              role="button"
+              aria-label={`Próximo atendimento: ${upcoming.a.customer.name} às ${upcoming.a.startTime}`}
+              onPress={() => path(`/agenda/${upcoming.a.id}?data=${agenda.data?.date}`)}
+              style={({ pressed }) => [styles.hero, pressed && { opacity: 0.9 }]}
+            >
+              <View style={styles.heroTop}>
+                <Text style={styles.heroEyebrow}>Próximo · {whenLabel}</Text>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.bg }}>{upcoming.a.startTime}</Text>
+              </View>
+              <View style={{ gap: 4 }}>
+                <Text style={styles.heroTitle}>{upcoming.a.customer.name}</Text>
+                <Text style={styles.heroText}>
+                  {upcoming.a.services.map((x) => x.name).join(" + ")} · com {upcoming.barber}
+                </Text>
+              </View>
+            </Pressable>
+          ) : staff && next ? (
             <View style={styles.hero} testID="setup-card">
               <View style={styles.heroTop}>
                 <Text style={styles.heroEyebrow}>{next ? "Próximo passo" : "Configuração"}</Text>
@@ -106,32 +139,35 @@ export default function Today() {
               ) : null}
             </View>
           ) : (
-            <View style={styles.hero}>
-              <Text style={styles.heroEyebrow}>Em breve</Text>
-              <Text style={styles.heroTitle}>Sua agenda aparece aqui</Text>
-              <Text style={styles.heroText}>Os horários marcados com você, o próximo cliente e os encaixes do dia.</Text>
+            <View style={styles.hero} testID="setup-card">
+              <Text style={styles.heroEyebrow}>Hoje</Text>
+              <Text style={styles.heroTitle}>{live.length ? "Atendimentos do dia encerrados" : "Nenhum atendimento por enquanto"}</Text>
+              <Text style={styles.heroText}>{staff ? "Agende pela aba Agenda: escolha o serviço, o profissional e o horário livre." : "Os horários marcados com você aparecem aqui."}</Text>
+              {staff ? (
+                <Pressable testID="today-schedule" role="button" onPress={() => path("/agenda")} style={({ pressed }) => [styles.heroButton, pressed && { opacity: 0.85 }]}>
+                  <Text style={{ color: colors.cream, fontWeight: "700", fontSize: 15 }}>Abrir agenda</Text>
+                </Pressable>
+              ) : null}
             </View>
           )}
 
           <View style={styles.tiles}>
-            <Pressable role="button" aria-label="Serviços ativos" onPress={() => path("/mais/servicos")} style={styles.tile}>
-              <Text variant="small">Serviços ativos</Text>
-              <Text style={styles.tileNumber} testID="count-services">
-                {services.data ? activeServices : "–"}
+            <Pressable role="button" aria-label="Atendimentos hoje" onPress={() => path("/agenda")} style={styles.tile}>
+              <Text variant="small">Atendimentos hoje</Text>
+              <Text style={styles.tileNumber} testID="count-today">
+                {agenda.data ? live.length : "–"}
               </Text>
             </Pressable>
-            {staff ? (
-              <Pressable role="button" aria-label="Profissionais" onPress={() => path("/equipe")} style={styles.tile}>
-                <Text variant="small">Profissionais</Text>
-                <Text style={styles.tileNumber} testID="count-barbers">
-                  {team.data ? activeBarbers : "–"}
-                </Text>
-              </Pressable>
-            ) : null}
+            <Pressable role="button" aria-label="Previsto hoje" onPress={() => path("/agenda")} style={styles.tile}>
+              <Text variant="small">Previsto hoje</Text>
+              <Text style={styles.tileNumber} testID="expected-today" numberOfLines={1} adjustsFontSizeToFit>
+                {agenda.data ? formatBRL(expected).replace(",00", "").replace(" ", "\u00A0") : "–"}
+              </Text>
+            </Pressable>
           </View>
         </View>
 
-        {staff ? (
+        {staff && steps.some((x) => !x.done && !x.soon) ? (
           <View style={[styles.checklist, wide && { flex: 2 }]} testID="setup-steps">
             <Text variant="title" style={{ fontSize: 18, paddingHorizontal: space.lg, paddingBottom: space.xs }}>
               Deixe a barbearia pronta

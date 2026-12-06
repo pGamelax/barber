@@ -100,35 +100,35 @@ As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escop
 - Configurações de agendamento e flags de permissão (P-19)
 - Limites do plano (`max_barbers`) no serviço e no banco
 
+**Encerrada em 2026-12-06** (entregas 1–4). Adiados com aprovação: logo/fotos (quando o R2 estiver configurado, P-28/P-30), localização no mapa (Fase 4, P-09), `max_barbers` (com os planos, P-11).
+
 **Aceite:** testes de autorização por função e flag; isolamento das novas tabelas; sobreposição de faixas de horário rejeitada pelo banco; convite expira e é de uso único; MANAGER não executa operações exclusivas do OWNER; testes de formulários.
 
 ---
 
-## FASE 3 — Marketplace
-- `/v1/public/organizations` (texto, distância PostGIS, avaliação, serviços), paginação por cursor
-- `/v1/public/organizations/:slug` e página pública no app
-- `apps/web` com `/barbearia/[slug]` (SSR/ISR, SEO, Open Graph) — P-14
-- Deep links/universal links; perfis públicos de profissionais; imagens via CDN do R2
-
-**Aceite:** organizações suspensas/não publicadas/sem assinatura nunca aparecem (API e RLS de escopo `public`); respostas sem campos privados (testes de schema); busca geográfica usa índice (EXPLAIN); rate limit nas rotas públicas.
-
----
-
-## FASE 4 — Agendamentos
-- Função pura de disponibilidade + endpoint de slots
-- Criação (com `Idempotency-Key`), cancelamento, remarcação, transições de status
-- Fluxo do cliente (marketplace e link direto) e cadastro manual pela equipe
-- Agendas diária/semanal (profissional e geral), detalhes, histórico
-- Jobs: expiração de pendentes, lembretes, reconciliação
+## FASE 3 — Agenda e agendamento pelo link (replanejada em 2026-12-06: ADR-030, ADR-040, ADR-043)
+Antes do marketplace, a barbearia usa o produto com os próprios clientes (link próprio). Entregas:
+1. **Agenda na gestão:** função pura de disponibilidade (funcionamento ∩ jornada − exceções − agendamentos, grade, antecedência, horizonte, fuso), agenda do dia por profissional, agendamento manual pela equipe, transições de status (confirmar, concluir, faltou, cancelar), busca de clientes
+2. **App do cliente (`apps/cliente`, Expo: web + celular):** página da barbearia pelo link, serviço → profissional (ou qualquer) → horário → confirmação, conta por e-mail e senha (P-16; Google depois), "Meus horários" com cancelamento na janela (P-04), `Idempotency-Key`
+3. **Publicar e divulgar:** publicação da página, link/QR para compartilhar, prévia do link (Open Graph por barbearia), e-mails de confirmação e cancelamento, aba Clientes na gestão, componentes visuais compartilhados entre os dois apps
 
 **Aceite:**
 - [ ] Concorrência: N requisições simultâneas para o mesmo barbeiro/horário → exatamente 1 sucesso, demais `409 SLOT_UNAVAILABLE`
 - [ ] Sobreposições parciais rejeitadas; horários adjacentes aceitos; cancelamento libera o horário
 - [ ] Transições válidas aceitas e inválidas rejeitadas por função (API e trigger)
-- [ ] Disponibilidade respeita funcionamento, jornada, intervalos, exceções, antecedência, horizonte e fuso (inclusive DST em fuso de teste)
+- [ ] Disponibilidade respeita funcionamento, jornada, intervalos, exceções, antecedência, horizonte e fuso (inclusive horário de verão em fuso de teste)
 - [ ] Preço/duração calculados no servidor; mesma `Idempotency-Key` não duplica
-- [ ] Lembrete substituído na remarcação e removido no cancelamento; reconciliação recria jobs a partir do estado dos agendamentos
+- [ ] Barbearia não publicada/suspensa não aparece nem recebe agendamento pelo link
 - [ ] Origem registrada corretamente
+
+---
+
+## FASE 4 — Marketplace e lembretes (antes: Fase 3)
+- `/v1/public/organizations` (texto, distância PostGIS, avaliação, serviços), paginação por cursor; localização no mapa (P-09)
+- App do cliente publicado nas lojas; deep links/universal links; perfis públicos de profissionais; imagens via CDN do R2
+- Remarcação; jobs: expiração de pendentes, lembretes, reconciliação
+
+**Aceite:** organizações suspensas/não publicadas/sem assinatura nunca aparecem (API e RLS de escopo `public`); respostas sem campos privados (testes de schema); busca geográfica usa índice (EXPLAIN); rate limit nas rotas públicas; lembrete substituído na remarcação e removido no cancelamento; reconciliação recria jobs a partir do estado dos agendamentos.
 
 ---
 

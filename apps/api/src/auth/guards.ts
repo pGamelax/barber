@@ -12,6 +12,8 @@ import { getSessionFromRequest } from "./plugin.js";
 export interface Actor {
   userId: string;
   email: string;
+  name: string;
+  emailVerified: boolean;
   twoFactorEnabled: boolean;
   sessionCreatedAt: Date;
 }
@@ -48,6 +50,8 @@ export function makeGuards(deps: AppDeps) {
     request.actor = {
       userId: result.user.id,
       email: result.user.email,
+      name: result.user.name,
+      emailVerified: Boolean(result.user.emailVerified),
       twoFactorEnabled: Boolean((result.user as { twoFactorEnabled?: boolean | null }).twoFactorEnabled),
       sessionCreatedAt: new Date(result.session.createdAt),
     };
