@@ -175,3 +175,48 @@ jobs:
       - name: Logs em caso de falha
         if: failure()
         run: cat /tmp/api.log /tmp/worker.log /tmp/web.log || true
+
+  windows:
+    # Os mesmos comandos do README no PowerShell, para pegar problemas de Windows (caminhos, CRLF).
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Simula o padrão do Git no Windows (autocrlf)
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@v4
+      - name: Fim de linha LF nos scripts (.gitattributes)
+        shell: bash
+        run: |
+          if grep -l $'\r' infra/postgres/init/*.sh apps/api/drizzle/*.sql; then echo "::error::arquivo com CRLF"; exit 1; fi
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: PostgreSQL pré-instalado no runner
+        run: |
+          $svc = Get-Service -Name "postgresql*"
+          Set-Service -InputObject $svc -Status Running -StartupType Automatic
+          & "$env:PGBIN\pg_isready" -h localhost -p 5432
+          & "$env:PGBIN\psql" -U postgres -h localhost -c "select version()"
+        env:
+          PGPASSWORD: root
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Papéis, banco e db:migrate (caminho do README)
+        env:
+          TEST_SUPERUSER_URL: postgres://postgres:root@localhost:5432/postgres
+        run: |
+          pnpm --filter @barber/api exec tsx test/setup-roles.ts barber
+          $env:MIGRATOR_DATABASE_URL="postgres://barber_migrator:migrator@localhost:5432/barber"
+          $out = pnpm db:migrate | Out-String
+          Write-Output $out
+          if ($out -notmatch "migrations aplicadas") { throw "db:migrate não aplicou as migrations" }
+      - name: Testes
+        env:
+          TEST_SUPERUSER_URL: postgres://postgres:root@localhost:5432/postgres
+        run: pnpm test
