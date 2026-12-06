@@ -12,6 +12,7 @@
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | Fase 3, entrega 2b: app do cliente (`apps/cliente`, Expo web + celular) e pacote visual `@barber/ui` |
 | 2026-12-06 | Fase 3, entrega 2a: API do agendamento pelo cliente — página pública, horários, agendar com idempotência, meus horários, cancelamento (ADR-045) |
 | 2026-12-06 | Fase 3, entrega 1: agenda na gestão — horários livres, agendamento manual, status (ADR-044) |
 | 2026-12-06 | Fase 2, entrega 4: horários — funcionamento, jornadas, folgas e bloqueios (ADR-042) |
@@ -30,6 +31,12 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 3 — entrega 2b (app do cliente)
+- [x] `packages/ui` (`@barber/ui`): tema e componentes compartilhados pelos dois apps
+- [x] `apps/cliente` (Expo, web + celular): página da barbearia `/b/<slug>` (serviços, qualquer profissional ou um específico, dia, horários livres), confirmação com WhatsApp e observação, conta por e-mail e senha com retorno ao agendamento depois de confirmar o e-mail, tela de sucesso, "Meus horários" com cancelamento no prazo
+- [x] E2E com dois navegadores: o cliente agenda pelo link, a barbearia vê e confirma, o cliente vê "Confirmado" e cancela
+- [ ] Reduzir o JS da primeira abertura (~497 KB compactado; meta 350 KB)
 
 ### Fase 3 — entrega 2a (API do agendamento pelo cliente)
 - [x] Página pública da barbearia (só publicada e com assinatura válida): serviços, quem atende, horário de funcionamento, regras
@@ -206,7 +213,7 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 ## Próximas tarefas
 
 1. Revisão e merge do PR da Fase 3, entrega 1 (agenda).
-2. Fase 3, entrega 2b: app do cliente (`apps/cliente`, Expo web + celular) usando a API da 2a; pacote visual compartilhado.
+2. Revisão e merge dos PRs da entrega 2 (2a API, 2b app do cliente).
 3. Fase 3, entrega 3: publicar a página, prévia do link, e-mails de confirmação/cancelamento, aba Clientes.
 4. Responsável pelo produto: configurar o "Entrar com Google" (OAuth) quando quiser a opção C.
 4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.
