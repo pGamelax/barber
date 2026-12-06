@@ -39,6 +39,8 @@ function toDetails(org: Org, myRole: OrgRole) {
     city: org.city,
     state: org.state,
     postalCode: org.postalCode,
+    latitude: org.latitude,
+    longitude: org.longitude,
     country: org.country,
     bookingRules: {
       bookingSlotIntervalMinutes: org.bookingSlotIntervalMinutes,

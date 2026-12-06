@@ -451,13 +451,29 @@ try {
   // Fase 3, entrega 2: o cliente agenda pelo link, em outro navegador (app do cliente).
   const db = new pg.Client({ connectionString: DB });
   await db.connect();
-  await db.query(`update organizations set is_published = true where slug = $1`, [slug]);
+  // Publicada e na Praça da Sé (a marcação pelo botão do dono é testada mais abaixo).
+  await db.query(`update organizations set is_published = true, latitude = -23.5505, longitude = -46.6333 where slug = $1`, [slug]);
   await db.end();
   const buyer = { name: "Joana Cliente", email: `joana.${stamp}@teste.dev`, password: "senha-forte-789" };
-  const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
+  // Cliente a ~4 km (Paraíso), com a localização liberada no navegador.
+  const ctx3 = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    locale: "pt-BR",
+    geolocation: { latitude: -23.5762, longitude: -46.6406 },
+    permissions: ["geolocation"],
+  });
   const page3 = await ctx3.newPage();
   watchConsole(page3);
-  await page3.goto(`${CLIENT}/b/${slug}`);
+  await page3.goto(CLIENT);
+  await page3.waitForFunction(() => document.querySelector('[data-testid="place-label"]')?.textContent === "Sua localização", null, { timeout: 15_000 });
+  await (await byTestId(page3, "radius-1")).click();
+  await page3.waitForFunction(() => document.querySelector('[data-testid="result-count"]')?.textContent?.startsWith("Nenhuma"), null, { timeout: 10_000 });
+  await (await byTestId(page3, "radius-5")).click();
+  const dist = (await (await byTestId(page3, `distance-${slug}`)).textContent()) ?? "";
+  if (!/^[34],\d km$/.test(dist)) throw new Error(`distância: ${dist}`);
+  step(`cliente abre o app, vê a barbearia a ${dist} e o raio filtra (1 km: nenhuma; 5 km: aparece)`);
+  await page3.screenshot({ path: `${SHOTS}17b-cliente-perto.png` });
+  await (await byTestId(page3, `shop-${slug}`)).click();
   if ((await (await byTestId(page3, "org-name")).textContent()) !== shopName) throw new Error("página pública sem o nome");
   await (await byTestId(page3, "svc-Barba")).click();
   // Dentro da opção (role radio) a imagem não é exposta como "img"; procura pelo elemento.
@@ -504,6 +520,15 @@ try {
   await page3.screenshot({ path: `${SHOTS}20-cliente-meus-horarios.png`, fullPage: true });
   step("cliente cancela pelo app dentro do prazo");
   await ctx3.close();
+
+  // Dono marca a localização estando na barbearia (GPS do aparelho).
+  await page.context().grantPermissions(["geolocation"]);
+  await page.context().setGeolocation({ latitude: -23.5614, longitude: -46.6559 });
+  await tab(page, "mais");
+  await (await byTestId(page, "go-settings")).click();
+  await (await byTestId(page, "org-location-here")).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="org-location-set"]')?.textContent?.includes("-23.56140"), null, { timeout: 10_000 });
+  step("dono marca a localização da barbearia pelo GPS do aparelho");
 
   await page.goto(WEB);
   if ((await (await byTestId(page, "org-title")).textContent()) !== shopName) throw new Error("início não voltou para a última barbearia");

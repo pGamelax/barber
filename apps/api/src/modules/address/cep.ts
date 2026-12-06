@@ -1,4 +1,4 @@
-import type { CepLookupOutput } from "@barber/shared";
+import type { CepLocation, CepLookupOutput } from "@barber/shared";
 
 /**
  * Busca de endereço por CEP com dois provedores públicos e gratuitos:
@@ -87,6 +87,39 @@ export class CepService {
     }
     if (!answered) throw new CepUnavailableError("nenhum serviço de CEP respondeu");
     return this.remember(cep, { found: false }, DAY / 24);
+  }
+
+  private locations = new Map<string, { result: CepLocation | null; expires: number }>();
+
+  /**
+   * Coordenadas aproximadas do CEP (BrasilAPI v2, quando ela tem). `null` = CEP sem
+   * coordenadas conhecidas. Lança CepUnavailableError se o serviço não respondeu.
+   */
+  async locate(cep: string): Promise<CepLocation | null> {
+    const hit = this.locations.get(cep);
+    if (hit && hit.expires > this.now()) return hit.result;
+    let res: Response;
+    try {
+      res = await this.fetchImpl(`https://brasilapi.com.br/api/cep/v2/${cep}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    } catch {
+      throw new CepUnavailableError("brasilapi não respondeu");
+    }
+    if (!res.ok && res.status !== 404) throw new CepUnavailableError(`brasilapi ${res.status}`);
+    let result: CepLocation | null = null;
+    if (res.ok) {
+      const body = (await res.json()) as { city?: unknown; state?: unknown; location?: { coordinates?: { latitude?: unknown; longitude?: unknown } } };
+      const lat = Number(body.location?.coordinates?.latitude);
+      const lng = Number(body.location?.coordinates?.longitude);
+      if (typeof body.city === "string" && typeof body.state === "string" && Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+        result = { cep: fmt(cep), city: body.city, state: body.state, latitude: lat, longitude: lng };
+      }
+    }
+    if (this.locations.size >= MAX_ENTRIES) {
+      const oldest = this.locations.keys().next().value;
+      if (oldest !== undefined) this.locations.delete(oldest);
+    }
+    this.locations.set(cep, { result, expires: this.now() + DAY });
+    return result;
   }
 
   private remember(cep: string, result: CepResult, ttl: number): CepResult {

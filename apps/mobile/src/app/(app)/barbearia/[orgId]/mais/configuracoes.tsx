@@ -12,6 +12,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { cepToDisplay, minutesLabel, phoneFromInput, phoneToDisplay } from "@/lib/format";
 import { lookupCep } from "@/features/address";
+import { OrgLocation } from "@/features/OrgLocation";
 import { useOrganization, useUpdateOrganization } from "@/features/organizations";
 import {
   Banner,
@@ -248,6 +249,7 @@ export default function OrganizationSettings() {
       <TextField testID="f-district" label="Bairro" value={form.district} onChangeText={(v) => set("district", v)} editable={!readOnly} />
       <TextField testID="f-city" label="Cidade" value={form.city} onChangeText={(v) => set("city", v)} editable={!readOnly} />
       <SelectField testID="f-timezone" label="Fuso horário" value={form.timezone} onChange={(v) => set("timezone", v)} disabled={readOnly} options={timezones} />
+      {org.data ? <OrgLocation org={org.data} readOnly={readOnly} /> : null}
     </Section>
   );
 

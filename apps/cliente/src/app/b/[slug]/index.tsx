@@ -19,14 +19,15 @@ import {
   Avatar,
   Banner,
   Button,
-  colors,
-  fonts,
   Icon,
-  radius,
+  IconButton,
   Screen,
   Section,
-  space,
   Text,
+  colors,
+  fonts,
+  radius,
+  space,
 } from "@/ui";
 
 const ANY = "qualquer";
@@ -113,6 +114,14 @@ export default function BookingPage() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
+        <IconButton
+          icon="back"
+          label="Voltar"
+          testID="back"
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/")
+          }
+        />
         <View style={styles.hero}>
           <Text style={styles.heroEyebrow}>Agende seu horário</Text>
           <Text style={styles.heroTitle} testID="org-name">
@@ -353,9 +362,20 @@ function Chip({
       role="radio"
       aria-checked={on}
       onPress={onPress}
-      style={[styles.chip, on && styles.chipOn, photo !== undefined && styles.chipPerson]}
+      style={[
+        styles.chip,
+        on && styles.chipOn,
+        photo !== undefined && styles.chipPerson,
+      ]}
     >
-      {photo !== undefined ? <Avatar name={label} size={32} uri={photo} tone={on ? "muted" : "cream"} /> : null}
+      {photo !== undefined ? (
+        <Avatar
+          name={label}
+          size={32}
+          uri={photo}
+          tone={on ? "muted" : "cream"}
+        />
+      ) : null}
       <Text
         style={{
           fontWeight: "600",
@@ -423,7 +443,13 @@ const styles = StyleSheet.create({
     borderColor: colors.lineStrong,
     justifyContent: "center",
   },
-  chipPerson: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 4, minHeight: 44 },
+  chipPerson: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 4,
+    minHeight: 44,
+  },
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   day: {
     width: 52,

@@ -24,7 +24,7 @@ export default function Done() {
         </Text>
       </View>
       {status === "pending" ? <Banner tone="info">A barbearia confirma o horário em breve. Acompanhe em Meus horários.</Banner> : null}
-      <Link href="/" asChild>
+      <Link href="/horarios" asChild>
         <Button testID="go-mine" label="Ver meus horários" />
       </Link>
       <Link href={`/b/${slug}` as never} asChild>

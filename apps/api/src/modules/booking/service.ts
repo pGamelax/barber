@@ -348,3 +348,49 @@ export async function cancelMyAppointment(db: Database, userId: string, id: stri
     await tx.insert(auditLogs).values({ organizationId: mine.orgId, actorUserId: userId, action: "appointment.cancelled", entityType: "appointment", entityId: id, metadata: { by: "customer", from: a.status } });
   });
 }
+
+// ---------------------------------------------------------------- barbearias perto (ADR-047)
+
+/**
+ * Barbearias publicadas dentro do raio, da mais perto para a mais longe. Caixa de lat/lng
+ * (usa o índice) e depois distância exata pela fórmula de haversine, em km. Sem PostGIS:
+ * suficiente para milhares de barbearias; rever no marketplace (P-09).
+ */
+export async function findNearby(db: Database, q: { lat: number; lng: number; radiusKm: number }) {
+  const dLat = q.radiusKm / 111.32;
+  const dLng = q.radiusKm / (111.32 * Math.max(Math.cos((q.lat * Math.PI) / 180), 0.01));
+  return withDbContext(db, { scope: "public" }, async (tx) => {
+    const rows = await tx.execute<{
+      slug: string;
+      name: string;
+      district: string | null;
+      city: string | null;
+      state: string | null;
+      distance_km: number;
+      price_from: number | null;
+    }>(sql`
+      select * from (
+        select o.slug, o.name, o.district, o.city, o.state,
+          6371 * 2 * asin(sqrt(
+            power(sin(radians(o.latitude - ${q.lat}) / 2), 2) +
+            cos(radians(${q.lat})) * cos(radians(o.latitude)) * power(sin(radians(o.longitude - ${q.lng}) / 2), 2)
+          )) as distance_km,
+          (select min(s.price_cents) from services s where s.organization_id = o.id and s.is_active) as price_from
+        from organizations o
+        where o.latitude between ${q.lat - dLat} and ${q.lat + dLat}
+          and o.longitude between ${q.lng - dLng} and ${q.lng + dLng}
+      ) x
+      where x.distance_km <= ${q.radiusKm}
+      order by x.distance_km, x.name
+      limit 50`);
+    return rows.rows.map((r) => ({
+      slug: r.slug,
+      name: r.name,
+      district: r.district,
+      city: r.city,
+      state: r.state,
+      distanceKm: Math.round(Number(r.distance_km) * 10) / 10,
+      priceFromCents: r.price_from === null ? null : Number(r.price_from),
+    }));
+  });
+}
