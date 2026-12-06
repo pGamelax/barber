@@ -72,6 +72,13 @@ export async function seedOrg(
      values ($1, $2, 'Convidado', 'barber', $3, $4, now() + interval '7 days')`,
     [orgId, `conv-${unique()}@teste.dev`, `hash-${unique()}`, ownerId],
   );
+  // Horários: funcionamento, jornada do barbeiro e uma folga.
+  await su.query(`insert into business_hours (organization_id, weekday, opens_at, closes_at) values ($1, 1, '09:00', '18:00')`, [orgId]);
+  await su.query(`insert into barber_availability (organization_id, barber_id, weekday, starts_at, ends_at) values ($1, $2, 1, '10:00', '17:00')`, [orgId, barberId]);
+  await su.query(
+    `insert into availability_exceptions (organization_id, barber_id, starts_at, ends_at, created_by) values ($1, $2, now() + interval '400 days', now() + interval '401 days', $3)`,
+    [orgId, barberId, ownerId],
+  );
   // Um agendamento distante no futuro, para que todas as tabelas de tenant tenham linhas.
   const far = new Date(Date.now() + 365 * 864e5);
   await su.query(
