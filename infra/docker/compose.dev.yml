@@ -1,4 +1,6 @@
 # Ambiente local (ARCHITECTURE §11). Somente desenvolvimento — nunca em produção.
+# Armazenamento de arquivos (R2) ainda não tem emulador local: P-28 reaberta (o MinIO parou de
+# publicar imagens Docker). Decidir antes dos uploads da Fase 2.
 # Uso: docker compose -f infra/docker/compose.dev.yml up -d
 name: barber-dev
 
@@ -21,16 +23,5 @@ services:
       interval: 5s
       retries: 10
 
-  # Emula o Cloudflare R2 (P-28): console em http://localhost:9001
-  minio:
-    image: minio/minio:latest
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: minio
-      MINIO_ROOT_PASSWORD: minio-dev-password
-    ports: ["9000:9000", "9001:9001"]
-    volumes: [miniodata:/data]
-
 volumes:
   pgdata:
-  miniodata:

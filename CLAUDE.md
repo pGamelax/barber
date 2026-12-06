@@ -8,7 +8,7 @@ O responsável pelo produto aprova fases e decisões; o Claude atua como arquite
 - Banco: PostgreSQL 16, Drizzle ORM, migrations SQL versionadas em `apps/api/drizzle/`.
 - Auth: Better Auth (somente autenticação; organizações/funções são do domínio).
 - Fila: pg-boss + outbox no PostgreSQL. **Sem Redis** (ADR-028).
-- Arquivos: Cloudflare R2 (MinIO local). E-mail: Resend.
+- Arquivos: Cloudflare R2 (emulador local em aberto, P-28). E-mail: Resend.
 - Apps: Expo (mobile único) e Next.js (admin, web pública).
 - Produção: VPS única com Docker Compose; nenhum build na VPS (ADR-029).
 
