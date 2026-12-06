@@ -111,6 +111,58 @@ export function ChoiceChips<T extends string | number>({
   );
 }
 
+/** Várias opções marcáveis em pílulas (ex.: serviços que o profissional faz). */
+export function MultiChips({
+  label,
+  hint,
+  options,
+  value,
+  onChange,
+  disabled,
+  testID,
+}: {
+  label: string;
+  hint?: string;
+  options: readonly { value: string; label: string }[];
+  value: readonly string[];
+  onChange: (v: string[]) => void;
+  disabled?: boolean;
+  testID?: string;
+}) {
+  const toggle = (v: string) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v]);
+  return (
+    <View style={{ gap: space.sm }} testID={testID}>
+      <View style={{ gap: 2 }}>
+        <Text variant="label">{label}</Text>
+        {hint ? <Text variant="small">{hint}</Text> : null}
+      </View>
+      <View style={styles.chips} role="group" aria-label={label}>
+        {options.map((o) => {
+          const on = value.includes(o.value);
+          return (
+            <Pressable
+              key={o.value}
+              testID={testID ? `${testID}-${o.label}` : undefined}
+              role="checkbox"
+              aria-checked={on}
+              aria-label={o.label}
+              aria-disabled={!!disabled}
+              disabled={disabled}
+              onPress={() => toggle(o.value)}
+              style={[styles.chip, on && styles.chipOn, disabled && { opacity: 0.5 }]}
+            >
+              <Text variant="small" style={{ color: on ? colors.bg : colors.text, fontWeight: "600" }}>
+                {on ? "✓ " : ""}
+                {o.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 /** Lista de opções que abre no lugar (funciona igual no celular e no navegador). */
 export function SelectField<T extends string>({
   label,

@@ -9,6 +9,14 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-039 — Equipe: convites por e-mail e quem gerencia quem
+**Status:** Aprovada (2026-12-06; regras de permissão implementadas como recomendado, ajustáveis pelo responsável pelo produto)
+**Convite:** token aleatório de 32 bytes enviado só no e-mail; o banco guarda apenas o SHA-256 (quem lê o banco ou um backup não consegue aceitar convites). Vale 7 dias, uso único, um convite pendente por e-mail em cada barbearia (convite vencido é cancelado ao enviar outro). O link abre `/convite?token=…` no app (`APP_PUBLIC_URL`).
+**Aceite:** função `app.accept_invitation()` (SECURITY DEFINER, dona `barber_definer`) trava o convite e só aceita se o e-mail da conta for o do convite **e estiver confirmado**, impedindo que alguém crie conta com o e-mail de outra pessoa e entre na equipe. Ela cria (ou reativa) o vínculo, liga o perfil de profissional indicado ou cria um novo para barbeiros, e registra auditoria — tudo na mesma transação.
+**Quem gerencia:** proprietário gerencia todos (exceto outros proprietários e a si mesmo, que não mudam por aqui). Gerente gerencia **apenas barbeiros**, e só com `managers_can_manage_staff` ligado (P-19); nunca convida, promove, desativa ou edita o perfil de gerentes ou do proprietário. Dono e gerente sempre podem criar o próprio perfil de profissional ("eu também atendo"). A API confere tudo; o app só esconde botões.
+**Profissional sem app (P-13):** `barbers.user_id` nulo; o convite pode apontar para esse perfil, e a conta o assume ao aceitar (agenda e serviços preservados).
+**Desativar acesso:** o vínculo fica `disabled` (sem acesso ao painel) e o perfil de profissional sai da agenda; reativar devolve os dois. Nada é apagado.
+
 ### ADR-038 — Reservas entram em fila por barbeiro antes de gravar
 **Status:** Aprovada (2026-12-06)
 **Contexto:** no CI (Windows), 30 reservas simultâneas no mesmo horário resultaram em 14 impasses (`40P01`) e 16 tempos esgotados (`57014`), sem nenhuma reserva gravada. O retrato do banco mostrou inserções esperando umas pelas outras (`transactionid`), em ciclo: inserções concorrentes numa constraint de exclusão enxergam a linha ainda não confirmada da outra e esperam; o Postgres desfaz um impasse por vez, a cada `deadlock_timeout` (1 s).
@@ -187,7 +195,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 |---|---|---|---|
 | P-10 | Nome e marca definitivos (cores definidas: ADR-037) | Definir nome/logotipo; aprovar direção visual (ARCHITECTURE §15) | 🟡 antes da Fase 7 |
 | P-11 | Planos e limites | Planos iniciais e limites (trial já aprovado: 14 dias) | 🟡 Fase 5 |
-| P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff`, `barbers_can_manage_own_availability`, `barbers_can_block_time` | 🟡 Fase 2 |
+| P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff` (**em uso desde a entrega 3, ADR-039**), `barbers_can_manage_own_availability`, `barbers_can_block_time` (entram com os horários) | 🟡 Fase 2 |
 | P-09 | Geocodificação e mapas | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
 | P-21 | Dados de clientes visíveis ao barbeiro | Nome, telefone e observações dos clientes com agendamento com ele | 🟡 Fase 2 |
 | P-23 | OWNER ler auditoria da própria organização | Sim, somente leitura | 🟡 Fase 2 |

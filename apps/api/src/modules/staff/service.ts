@@ -28,7 +28,7 @@ import { enqueueEmail } from "../../shared/outbox.js";
 
 type Ctx = { orgId: string; userId: string; role: OrgRole };
 const DAY = 24 * 60 * 60 * 1000;
-const roleLabel: Record<"manager" | "barber", string> = { manager: "gerente", barber: "profissional" };
+const roleLabel: Record<"manager" | "barber", string> = { manager: "gerente", barber: "barbeiro" };
 
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
