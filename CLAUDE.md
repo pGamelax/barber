@@ -28,6 +28,7 @@ O responsável pelo produto aprova fases e decisões; o Claude atua como arquite
 - Toda tabela de tenant: `organization_id not null`, `unique (id, organization_id)` quando referenciada, FKs compostas, **RLS habilitada e forçada**, testes de isolamento no mesmo PR.
 - A API acessa o banco como `barber_app` (`NOSUPERUSER NOBYPASSRLS`), sempre via `withDbContext` (transação + `set_config(..., true)`). Sem contexto → zero linhas.
 - Sobreposição de agendamentos é impedida pela constraint `appointments_no_overlap`; o erro `23P01` vira `409 SLOT_UNAVAILABLE`.
+- Agendamento só é gravado por `insertAppointment()` (trava o barbeiro antes; ADR-038). Nunca inserir em `appointments` direto.
 - Migration aplicada nunca é editada; correção = nova migration.
 - Dinheiro em centavos inteiros; instantes em `timestamptz`; fuso IANA da organização.
 - Nenhuma credencial de banco/R2 nos apps.
