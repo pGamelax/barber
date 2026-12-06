@@ -9,6 +9,14 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-047 — Cliente encontra barbearias por proximidade (raio em km)
+**Status:** Aprovada (2026-12-06, pedido do responsável pelo produto). Altera ADR-030/ADR-043: o app do cliente deixa de depender do link; o link `/b/<slug>` continua funcionando.
+**Localização da barbearia:** `organizations.latitude/longitude` (`double precision`, as duas ou nenhuma, faixas válidas por check). O dono marca na gestão com o GPS do aparelho estando na barbearia ("Usar minha localização atual", em Configurações › Endereço). Barbearia sem coordenadas não aparece na busca por proximidade (só pelo link). Confirmação no mapa e geocodificação paga continuam em P-09.
+**Busca:** `GET /v1/public/orgs/nearby?lat&lng&radiusKm` (raio 0,5–50 km, padrão 5; app oferece 1/3/5/10/20), escopo `public` (só publicadas com assinatura válida, mesma RLS do ADR-045). Caixa de latitude/longitude (usa índice) + distância haversine em SQL, ordenada pela distância, até 50 resultados, com o menor preço de serviço ativo. **Sem PostGIS**: poucas barbearias por região, a conta direta é suficiente e evita extensão nova no Postgres; revisitar no marketplace.
+**Localização do cliente:** GPS do aparelho (`expo-location`, só enquanto usa o app; nada é gravado no servidor). Sem permissão, pelo CEP: `GET /v1/public/cep/:cep/location` (BrasilAPI v2, cache de 24 h, 20/min por IP; `404 CEP_NOT_FOUND` quando o CEP não tem coordenadas). O raio escolhido fica no aparelho.
+**App do cliente:** abas "Perto de você" (início), "Meus horários" e "Conta"; a página da barbearia ganhou "Voltar". Slugs `nearby` e `perto` reservados.
+**Dependência nova:** `expo-location` (SDK 58), nos dois apps.
+
 ### ADR-046 — Fotos de profissionais no banco (até o R2) e teclado no celular
 **Status:** Aprovada (2026-12-06, pedido do responsável pelo produto; armazenamento provisório até configurar o R2)
 **Foto:** o app escolhe da galeria, recorta quadrada e reduz para 512 px em JPEG (~5–60 KB) antes de enviar. A API confere o conteúdo real (assinatura JPEG/PNG/WebP, não a extensão) e o limite de 400 KB, e guarda em `media_files` (bytea, RLS por barbearia, FK composta a partir de `barbers.photo_media_id`). Trocar apaga a anterior. Quem troca: quem pode editar o perfil (dono; gerente conforme ADR-039) ou o próprio profissional.
@@ -247,7 +255,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-10 | Nome e marca definitivos (cores definidas: ADR-037) | Definir nome/logotipo; aprovar direção visual (ARCHITECTURE §15) | 🟡 antes da Fase 7 |
 | P-11 | Planos e limites | Planos iniciais e limites (trial já aprovado: 14 dias) | 🟡 Fase 5 |
 | P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff` (**em uso desde a entrega 3, ADR-039**), `barbers_can_manage_own_availability`, `barbers_can_block_time` (entram com os horários) | 🟡 Fase 2 |
-| P-09 | Geocodificação e mapas | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
+| P-09 | Geocodificação e mapas (**parcial, ADR-047:** ponto pelo GPS do dono; busca por raio pronta) | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
 | P-21 | Dados de clientes visíveis ao barbeiro | Nome, telefone e observações dos clientes com agendamento com ele | 🟡 Fase 2 |
 | P-23 | OWNER ler auditoria da própria organização | Sim, somente leitura | 🟡 Fase 2 |
 | P-14 | Agendamento pela web pública | **Aprovado (ADR-043):** sim, pelo app do cliente em Expo exportado para web | ✅ Fase 3 |

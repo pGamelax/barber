@@ -1,30 +1,24 @@
 import { APPOINTMENT_STATUS_LABEL, formatBRL, type MyAppointment } from "@barber/shared";
 import { Link, router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { dayLabel, takeReturnTo, useCancelMine, useMyAppointments } from "@/features/booking";
+import { dayLabel, useCancelMine, useMyAppointments } from "@/features/booking";
 import { authClient } from "@/lib/auth-client";
-import { Banner, Brand, Button, colors, fonts, radius, Screen, space, Tag, Text } from "@/ui";
+import { Banner, Button, colors, fonts, radius, Screen, ScreenHeader, space, Tag, Text } from "@/ui";
 
-/** Início do app do cliente: "Meus horários" (com conta) ou como chegar à barbearia. */
+/** Aba "Meus horários": próximos e anteriores, com cancelamento no prazo. */
 export default function Home() {
   const { data: session, isPending } = authClient.useSession();
   const mine = useMyAppointments(!!session);
   const cancel = useCancelMine();
   const [confirming, setConfirming] = useState<string | null>(null);
 
-  // Voltou de "entrar" com um agendamento em andamento? Retoma.
-  useEffect(() => {
-    if (session) void takeReturnTo().then((p) => p && router.replace(p as never));
-  }, [session]);
-
   if (isPending) return <Screen><Text>Carregando…</Text></Screen>;
   if (!session) {
     return (
       <Screen>
-        <Brand />
-        <Text variant="display">Agende na sua barbearia</Text>
-        <Text>Abra o link que a sua barbearia divulga (ex.: no Instagram ou no WhatsApp) para ver os horários livres e agendar.</Text>
+        <ScreenHeader title="Meus horários" />
+        <Text>Entre para ver e cancelar seus agendamentos.</Text>
         <Link href="/entrar" asChild>
           <Button testID="go-signin" variant="secondary" label="Entrar para ver meus horários" />
         </Link>
@@ -39,14 +33,10 @@ export default function Home() {
 
   return (
     <Screen>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Brand />
-        <Button variant="ghost" label="Sair" onPress={() => void authClient.signOut()} testID="signout" />
-      </View>
-      <Text variant="display">Meus horários</Text>
+      <ScreenHeader title="Meus horários" />
       {mine.isError ? <Banner tone="error">{mine.error.message}</Banner> : null}
       {cancel.error ? <Banner tone="error" testID="cancel-error">{cancel.error.message}</Banner> : null}
-      {mine.data && items.length === 0 ? <Text>Você ainda não tem horários. Abra o link da sua barbearia para agendar.</Text> : null}
+      {mine.data && items.length === 0 ? <Text>Você ainda não tem horários. Encontre uma barbearia em "Perto de você".</Text> : null}
       {upcoming.map((a) => (
         <Card key={a.id} a={a}>
           {a.cancelUntil ? (

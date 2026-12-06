@@ -38,6 +38,12 @@
           "photosPermission": "O Barber usa suas fotos só quando você escolhe a foto de um profissional.",
           "cameraPermission": false
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Usada só quando você marca onde fica a barbearia, para clientes por perto a encontrarem."
+        }
       ]
     ],
     "experiments": {
