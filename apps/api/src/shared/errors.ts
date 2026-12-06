@@ -48,6 +48,12 @@ export function mapDatabaseError(err: unknown): AppError | undefined {
   if (pgErr.code === "23514" && pgErr.hint === "LAST_OWNER") {
     return errors.conflict(ErrorCode.LAST_OWNER, "A barbearia precisa de pelo menos um proprietário ativo");
   }
+  if (pgErr.code === "23514" && pgErr.hint === "OWNS_ORGANIZATION") {
+    return errors.conflict(
+      ErrorCode.ACCOUNT_OWNS_ORGANIZATION,
+      "Você é o único proprietário de uma barbearia. Transfira a propriedade antes de excluir a conta",
+    );
+  }
   if (pgErr.code === "23514" && pgErr.hint === "INVALID_TRANSITION") {
     return errors.conflict(ErrorCode.INVALID_TRANSITION, "Mudança de status não permitida");
   }

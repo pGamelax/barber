@@ -4,6 +4,7 @@ import { twoFactor } from "better-auth/plugins";
 import type { Env } from "../config/env.js";
 import type { Database } from "../infra/db/client.js";
 import * as schema from "../infra/db/schema/index.js";
+import { enqueueEmail } from "../shared/outbox.js";
 
 /**
  * Better Auth apenas para autenticação (ADR-020): contas, sessões, OAuth, verificação de e-mail,
@@ -37,7 +38,20 @@ export function createAuth(env: Env, db: Database) {
       minPasswordLength: 8,
       maxPasswordLength: 128,
       requireEmailVerification: env.REQUIRE_EMAIL_VERIFICATION,
-      // Envio de e-mail (verificação/redefinição) entra com o worker e o Resend (Fase 1.5).
+      resetPasswordTokenExpiresIn: 60 * 60, // 1 h
+      revokeSessionsOnPasswordReset: true,
+      // E-mails passam pelo outbox → worker → Resend (ADR-028, P-27). Aqui só gravamos o evento.
+      sendResetPassword: async ({ user, url }) => {
+        await enqueueEmail(db, { template: "reset_password", to: user.email, data: { name: user.name, url } });
+      },
+    },
+    emailVerification: {
+      sendOnSignUp: true,
+      autoSignInAfterVerification: true,
+      expiresIn: 60 * 60, // 1 h
+      sendVerificationEmail: async ({ user, url }) => {
+        await enqueueEmail(db, { template: "verify_email", to: user.email, data: { name: user.name, url } });
+      },
     },
     socialProviders,
     session: {

@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-05
-**Fase atual:** FASE 1 — Fundação — **em andamento** (entrega 1 de 4: backend e banco).
+**Fase atual:** FASE 1 — Fundação — **em andamento** (entregas 1 e 2 de 4 concluídas).
 
 ## Histórico
 
@@ -10,13 +10,22 @@
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
+| 2026-12-05 | Fase 1, entrega 2: worker (pg-boss + outbox), e-mails via Resend, exclusão de conta, bootstrap de admin, ESLint, Dockerfile |
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
 
+### Fase 1 — entrega 2 (worker e e-mail)
+- [x] Worker pg-boss (ADR-028/032): relay do outbox atômico (job criado na mesma transação), filas `email` e `maintenance`, manutenção diária (outbox > 30 dias, sessões e verificações vencidas)
+- [x] E-mails transacionais em pt-BR via Resend (ADR-031): verificação de e-mail (obrigatória para login) e redefinição de senha (link de 1 h, revoga sessões); idempotência por evento; modo log em dev
+- [x] Exclusão de conta `DELETE /v1/me` (P-31): login recente, bloqueio para único proprietário, anonimização numa função do banco
+- [x] Bootstrap de SUPER_ADMIN: `admin:grant <email>` com o papel migrator, auditado
+- [x] ESLint com `no-explicit-any` e fronteiras entre módulos
+- [x] Dockerfile multi-stage não-root (api/worker/migrate na mesma imagem, ADR-033); CI monta a imagem e prova que API e worker sobem
+
 ### Fase 1 — entrega 1 (backend e banco)
 - [x] Monorepo pnpm (`apps/api`, `packages/shared`), TypeScript estrito, `.env.example`
-- [x] Compose de desenvolvimento (PostgreSQL com papéis, Mailpit, MinIO) e script idempotente de papéis
+- [x] Compose de desenvolvimento (PostgreSQL com papéis, MinIO) e script idempotente de papéis
 - [x] Migrations: extensões; tabelas Better Auth, `platform_admins`, `organizations`, `organization_members`, `barbers`, `services`, `customers`, `appointments`, `subscriptions` (trial), `outbox_events`, `audit_logs`
 - [x] Papéis `barber_migrator` / `barber_app` (NOBYPASSRLS) / `barber_worker` / `barber_definer`; grants mínimos, sem DELETE em tabelas de negócio
 - [x] RLS habilitada e forçada em todas as tabelas de tenant; escopos `tenant`, `self`, `customer`, `public`, `admin`; falha fechada sem contexto
@@ -43,19 +52,21 @@
 ## Pendente
 
 Restante da Fase 1:
-- **Entrega 2 — worker e e-mail:** worker pg-boss + relay do outbox; Resend (verificação de e-mail, redefinição de senha); exclusão de conta (LGPD); bootstrap do primeiro SUPER_ADMIN; ESLint com fronteiras de módulos; Dockerfile.
 - **Entrega 3 — app mobile:** Expo, design system base, login/cadastro, seletor de contexto.
 - **Entrega 4 — admin e backup:** painel Next.js com 2FA; WAL-G + dump criptografado no R2 e teste de restauração.
 - Uploads no R2 (avatar/logo) passam para a Fase 2, junto do onboarding da barbearia que os usa.
 
 ## Testes realizados
 
-50 testes automatizados (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+72 testes automatizados (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
 | `apps/api/test/db.rls.test.ts` | catálogo RLS; papéis sem BYPASSRLS; zero linhas sem contexto; org A × org B (leitura, escrita, update, FK composta); escopos self/customer/public; último owner; `organization_id` imutável; transições; fuso |
 | `apps/api/test/appointments.concurrency.test.ts` | 30 reservas simultâneas → 1 sucesso e 29 `SLOT_UNAVAILABLE`; sobreposição parcial; adjacência; buffer; outro barbeiro; cancelamento libera |
+| `apps/api/test/worker.test.ts` | permissões (app só insere no outbox; worker sem DDL); 1 evento → 1 job; rollback não gera job; 3 relays em paralelo sem duplicar; tipo desconhecido adiado; e-mail com idempotência, escape de HTML, erros permanentes × temporários; ponta a ponta; manutenção |
+| `apps/api/test/account.test.ts` | verificação de e-mail obrigatória; redefinição sem revelar se o e-mail existe; exclusão de conta (login recente, único proprietário, anonimização completa); bootstrap de admin |
+| `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
 | `apps/api/test/api.test.ts` | cadastro/sessão; hash de senha; criação de barbearia com trial/outbox/auditoria; slug duplicado/reservado; 401/404 entre barbearias; vínculo desativado; contextos; guard de admin (sem 2FA, sessão antiga); rate limit de login |
 
 ## Riscos técnicos
@@ -86,12 +97,12 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Problemas conhecidos
 
-- Verificação de e-mail ainda não é enviada (depende do worker + Resend, entrega 2). Até lá, `REQUIRE_EMAIL_VERIFICATION=false` só em desenvolvimento.
+- O link de verificação abre a API e redireciona para `callbackURL`; as telas de destino (app/web) chegam nas entregas 3 e 4.
+- Envio real pelo Resend depende do domínio `clashdata.pro` verificado e da API key no `.env.worker` (testes usam um Resend simulado).
 - `subscriptions.plan_price_id` ainda sem FK: `plans`/`plan_prices` entram na fase de assinatura.
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da entrega 1.
-2. Entrega 2: worker pg-boss + outbox, e-mails via Resend, exclusão de conta, bootstrap de SUPER_ADMIN, ESLint, Dockerfile.
-3. Entrega 3: app Expo.
-4. Entrega 4: admin Next.js e backups.
+1. Revisão e merge do PR da entrega 2; teste real de envio com `clashdata.pro`.
+2. Entrega 3: app Expo.
+3. Entrega 4: admin Next.js e backups.

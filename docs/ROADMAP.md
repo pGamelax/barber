@@ -38,7 +38,7 @@ As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escop
 - `git init`, repositório GitHub, proteção da `main`
 - pnpm workspaces, `tsconfig.base.json`, ESLint (com fronteiras de módulos), Prettier, `.gitignore`, `.env.example`
 - `packages/shared` e `packages/api-client` (estrutura)
-- `infra/docker/compose.dev.yml` (PostgreSQL, MinIO, Mailpit) [rev. 3] e scripts de papéis de banco
+- `infra/docker/compose.dev.yml` (PostgreSQL, MinIO) [rev. 3] e scripts de papéis de banco
 
 ### 1.2 API — base
 - Fastify + TypeScript; `config/env.ts` com Zod; logger com redação; request-id; helmet, CORS, rate limit (memória) [rev. 3]; tratamento de erros padronizado; `/health` e `/ready`; OpenAPI (fora de produção)

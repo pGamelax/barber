@@ -67,7 +67,7 @@ barber/
 │  │  │  │  │  └─ schema/                # schema Drizzle, um arquivo por módulo
 │  │  │  │  ├─ queue/                    # pg-boss, relay do outbox, registro de workers
 │  │  │  │  ├─ storage/                  # cliente S3 do R2, pré-assinatura
-│  │  │  │  ├─ mail/                     # adaptador do provedor de e-mail
+│  │  │  │  ├─ mail/                     # Resend via HTTP (sem SDK), modo log em dev, templates pt-BR
 │  │  │  │  ├─ push/                     # adaptador Expo Push
 │  │  │  │  └─ observability/            # logger pino (redação), request-id
 │  │  │  ├─ auth/                        # instância Better Auth, plugin Fastify, guards de sessão
@@ -104,7 +104,7 @@ barber/
 │  └─ api-client/                        # cliente HTTP tipado da API, usado por mobile, admin e web
 ├─ infra/
 │  ├─ docker/
-│  │  ├─ compose.dev.yml                 # postgres, minio, mailpit (somente local)
+│  │  ├─ compose.dev.yml                 # postgres, minio (somente local)
 │  │  └─ compose.prod.yml                # VPS: caddy, api, worker, postgres, admin, web (ADR-029)
 │  ├─ postgres/init/                     # criação dos papéis de banco (migrator, app, worker)
 │  └─ backup/                            # imagem/scripts de dump lógico, criptografia, envio ao R2, teste de restauração
@@ -271,7 +271,7 @@ Estrutura, navegação por contexto e design system da revisão 1 mantidos. Muda
 
 | Ambiente | Composição |
 |---|---|
-| Local | `infra/docker/compose.dev.yml`: PostgreSQL, MinIO (emula R2), Mailpit (captura e-mails). API e worker rodam no host com hot reload |
+| Local | `infra/docker/compose.dev.yml`: PostgreSQL, MinIO (emula R2). API e worker rodam no host com hot reload; sem RESEND_API_KEY o worker mostra os e-mails no log |
 | prod | VPS Hostinger (ADR-029): Docker Compose com imagens do GHCR, PostgreSQL sem porta pública, WAL-G → R2, monitoramento. Ambiente de homologação separado só quando houver orçamento |
 
 - **Docker:** um `Dockerfile` multi-stage para `apps/api` (imagem não-root, Node LTS, apenas dependências de produção); comandos `api`, `worker` e `migrate`. `infra/backup` tem imagem própria (pg_dump, age, cliente S3).

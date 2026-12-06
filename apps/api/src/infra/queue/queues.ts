@@ -1,0 +1,27 @@
+import type { Queue } from "pg-boss";
+
+/**
+ * Filas do worker (ARCHITECTURE §7, ADR-028). Criadas pelo migrator em `pnpm db:migrate`;
+ * o worker só lê e escreve nelas (sem permissão de criar objetos no banco).
+ * Fila nova = acrescentar aqui e rodar as migrations.
+ */
+export const QUEUES = {
+  email: {
+    name: "email",
+    options: { retryLimit: 6, retryDelay: 30, retryBackoff: true, expireInSeconds: 60 },
+  },
+  maintenance: {
+    name: "maintenance",
+    options: { retryLimit: 2, retryDelay: 300, expireInSeconds: 600 },
+  },
+} as const satisfies Record<string, { name: string; options: Omit<Queue, "name"> }>;
+
+export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]["name"];
+
+/** Tipo de evento do outbox → fila que o processa. Eventos sem fila são só registro (marcados como despachados). */
+export const EVENT_ROUTES: Record<string, QueueName | undefined> = {
+  "email.send": "email",
+  "organization.created": undefined,
+};
+
+export const PGBOSS_SCHEMA = "pgboss";

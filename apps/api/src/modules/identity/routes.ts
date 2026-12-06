@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
@@ -7,7 +7,11 @@ import type { AppDeps } from "../../app.js";
 import { requireActor, type Guards } from "../../auth/guards.js";
 import { withDbContext } from "../../infra/db/context.js";
 import { organizationMembers, organizations, users } from "../../infra/db/schema/index.js";
-import { errors } from "../../shared/errors.js";
+import { AppError, errors } from "../../shared/errors.js";
+import { ErrorCode } from "@barber/shared";
+
+/** Exclusão de conta exige login recente (reautenticação), como pedem as lojas para ações destrutivas. */
+export const DELETE_ACCOUNT_MAX_SESSION_AGE_MS = 15 * 60 * 1000;
 
 const meOutput = z.object({
   id: z.uuid(),
@@ -65,5 +69,21 @@ export function identityRoutes(deps: AppDeps, guards: Guards) {
         return { organizations: rows };
       },
     );
+
+    /**
+     * Exclusão de conta (LGPD; exigência da App Store e do Google Play). Anonimiza o usuário e
+     * os registros de cliente, apaga credenciais e sessões e mantém o histórico sem dados pessoais
+     * (P-31). Executada por app.delete_my_account() no banco, numa única transação.
+     */
+    r.delete("/v1/me", { onRequest: guards.requireSession }, async (request, reply) => {
+      const actor = requireActor(request);
+      if (Date.now() - actor.sessionCreatedAt.getTime() > DELETE_ACCOUNT_MAX_SESSION_AGE_MS) {
+        throw new AppError(ErrorCode.RECENT_LOGIN_REQUIRED, 403, "Entre novamente para confirmar a exclusão da conta");
+      }
+      await withDbContext(deps.db, { scope: "self", userId: actor.userId }, (tx) =>
+        tx.execute(sql`select app.delete_my_account()`),
+      );
+      return reply.status(204).send();
+    });
   };
 }

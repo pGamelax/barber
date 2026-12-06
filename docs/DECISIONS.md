@@ -9,6 +9,19 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-031 — E-mail: Resend por HTTP, via outbox, com idempotência
+**Status:** Aprovada (Fase 1, entrega 2)
+**Decisão:** a API nunca envia e-mail: grava `email.send` no outbox (inclusive nos callbacks do Better Auth). O worker entrega à fila `email` e chama `POST https://api.resend.com/emails` com `Idempotency-Key = outbox-<id do evento>`, para que retentativas não dupliquem mensagens. Sem SDK (uma chamada HTTP). 4xx = falha permanente (descarta e registra); 429/5xx = temporária (backoff exponencial, até 6 tentativas). Sem `RESEND_API_KEY`, o worker só registra o e-mail no log (proibido em produção).
+**Domínio de testes:** `clashdata.pro` (P-15).
+
+### ADR-032 — pg-boss instalado pelo migrator; worker sem DDL
+**Status:** Aprovada (Fase 1, entrega 2)
+**Decisão:** `pnpm db:migrate` instala/atualiza o schema `pgboss`, cria as filas declaradas em `infra/queue/queues.ts` e concede ao `barber_worker` apenas DML. O worker roda com `migrate: false`, `createSchema: false`, `reindex: false`. O relay cria o job **na mesma transação** que marca o evento do outbox como despachado (`boss.send` com a conexão do relay), garantindo exatamente um job por evento.
+
+### ADR-033 — Imagem única executada com tsx
+**Status:** Aprovada (Fase 1, entrega 2)
+**Decisão:** a imagem roda TypeScript com `tsx` (sem etapa de compilação), porque `@barber/shared` é consumido como fonte TS pela API e pelos apps. Custo: ~1 s a mais na inicialização. Rever se o tempo de boot ou o tamanho da imagem incomodarem (compilar com `tsc` para `dist/`).
+
 ### ADR-028 — Sem Redis: fila e tarefas agendadas no PostgreSQL (pg-boss)
 **Status:** Aprovada (revisão 3, 2026-12-05)
 **Decisão:** remover Redis e BullMQ. O outbox continua (`outbox_events` gravado na transação de negócio); o worker lê eventos pendentes com `FOR UPDATE SKIP LOCKED` e os entrega a filas do **pg-boss** (fila sobre o próprio PostgreSQL, com retentativas, atraso, cron e `singletonKey`). Sessões do Better Auth ficam só no PostgreSQL. Rate limit em memória do processo da API.
@@ -132,8 +145,9 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
+| P-31 | Política de exclusão de conta (LGPD) | **Implementada como recomendação, aguarda confirmação:** login recente (15 min); bloqueada se o usuário for o único proprietário de uma barbearia; usuário anonimizado; credenciais, sessões e 2FA apagados; registros de cliente nas barbearias perdem nome/contato/notas, mas o histórico de agendamentos fica (sem dados pessoais); perfil profissional fica sem vínculo com a conta. Validar com jurídico antes do lançamento | 🟡 antes do lançamento |
 | P-29 | Metas de recuperação | RPO ≤ 5 min (WAL-G entrega ~1 min), RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |
-| P-15 | Domínios | Agora necessário para cookies e CORS: `api.<marca>`, `admin.<marca>`, `<marca>` (web pública), `cdn.<marca>` (R2). Em desenvolvimento, `localhost`. | 🟡 Fase 1 (admin) / Fase 3 |
+| P-15 | Domínios (testes: `clashdata.pro`, aprovado 2026-12-05) | Agora necessário para cookies e CORS: `api.<marca>`, `admin.<marca>`, `<marca>` (web pública), `cdn.<marca>` (R2). Em desenvolvimento, `localhost`. | 🟡 Fase 1 (admin) / Fase 3 |
 | P-30 | Conta Cloudflare | Necessária para R2 e domínio de CDN; recomendável gerenciar o DNS na Cloudflare. | 🟡 Fase 2 |
 
 ### Pendentes (revisão 1)
