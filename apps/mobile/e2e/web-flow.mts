@@ -117,13 +117,32 @@ try {
   await (await byTestId(page, "go-settings")).click();
   await byTestId(page, "sec-rules");
   await (await byTestId(page, "f-phone")).fill("11 97777-6666");
+  // Busca de CEP: a rota da API é respondida aqui (o CI não depende de ViaCEP/BrasilAPI;
+  // a lógica dos provedores é testada na API).
+  await page.route("**/v1/cep/**", (route) => {
+    const cep = route.request().url().split("/").pop();
+    if (cep === "99999999") {
+      return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "CEP_NOT_FOUND", message: "CEP não encontrado", requestId: "e2e" } }) });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ cep: "01310-100", street: "Rua Augusta", district: "Consolação", city: "São Paulo", state: "SP" }),
+    });
+  });
+  await (await byTestId(page, "f-cep")).fill("99999-999");
+  await page.getByText("CEP não encontrado").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  step("CEP inexistente avisa para preencher manualmente");
   await (await byTestId(page, "f-cep")).fill("01310-100");
-  await (await byTestId(page, "f-street")).fill("Rua Augusta");
+  await page.getByText("Endereço preenchido pelo CEP").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  for (const [id, expected] of [["f-street", "Rua Augusta"], ["f-district", "Consolação"], ["f-city", "São Paulo"]] as const) {
+    const v = await (await byTestId(page, id)).inputValue();
+    if (v !== expected) throw new Error(`${id} não foi preenchido pelo CEP: "${v}"`);
+  }
+  if (!(await (await byTestId(page, "f-state")).textContent())?.includes("SP")) throw new Error("UF não foi preenchida pelo CEP");
+  step("CEP preenche rua, bairro, cidade e UF");
+  await (await byTestId(page, "sec-address")).screenshot({ path: `${SHOTS}05a-cep-preenchido.png` });
   await (await byTestId(page, "f-number")).fill("1500");
-  await (await byTestId(page, "f-district")).fill("Consolação");
-  await (await byTestId(page, "f-city")).fill("São Paulo");
-  await (await byTestId(page, "f-state")).click();
-  await (await byTestId(page, "f-state-SP")).click();
   await (await byTestId(page, "f-interval-30")).click();
   await (await byTestId(page, "f-cancel-1440")).click();
   await (await byTestId(page, "f-autoconfirm")).click();
@@ -177,8 +196,8 @@ try {
   await page.waitForURL(/\/entrar/, { timeout: 15_000 });
   step("sair encerra a sessão e protege as rotas de novo");
 
-  // 401/403 (sessão) e 409 (exclusão bloqueada) são respostas esperadas do fluxo.
-  const relevant = consoleErrors.filter((e) => !/status of 40[139]/.test(e));
+  // 401/403 (sessão), 404 (CEP inexistente) e 409 (exclusão bloqueada) são respostas esperadas.
+  const relevant = consoleErrors.filter((e) => !/status of 40[1349]/.test(e));
   if (relevant.length) {
     console.log("erros no console:", relevant);
     throw new Error("erros no console do navegador");
