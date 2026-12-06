@@ -1,10 +1,10 @@
-import { customerBookingInput, customerBookingOutput, myAppointment, publicOrganizationOutput, publicSlotsOutput, publicSlotsQuery } from "@barber/shared";
+import { customerBookingInput, customerBookingOutput, myAppointment, nearbyOutput, nearbyQuery, publicOrganizationOutput, publicSlotsOutput, publicSlotsQuery } from "@barber/shared";
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AppDeps } from "../../app.js";
 import { requireActor, type Guards } from "../../auth/guards.js";
-import { cancelMyAppointment, createCustomerBooking, getPublicOrganization, getPublicSlots, listMyAppointments } from "./service.js";
+import { cancelMyAppointment, createCustomerBooking, findNearby, getPublicOrganization, getPublicSlots, listMyAppointments } from "./service.js";
 
 const slug = z.object({ slug: z.string().min(2).max(60) });
 
@@ -12,6 +12,13 @@ const slug = z.object({ slug: z.string().min(2).max(60) });
 export function bookingRoutes(deps: AppDeps, guards: Guards) {
   return async (app: FastifyInstance) => {
     const r = app.withTypeProvider<ZodTypeProvider>();
+
+    // Rota fixa antes de "/:slug" ("nearby" é endereço reservado).
+    r.get(
+      "/v1/public/orgs/nearby",
+      { config: { rateLimit: { max: 60, timeWindow: "1 minute" } }, schema: { querystring: nearbyQuery, response: { 200: nearbyOutput } } },
+      async (req) => ({ items: await findNearby(deps.db, req.query) }),
+    );
 
     r.get(
       "/v1/public/orgs/:slug",

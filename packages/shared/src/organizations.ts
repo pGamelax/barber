@@ -3,6 +3,8 @@ import { z } from "zod";
 export const SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export const RESERVED_SLUGS = new Set([
+  "nearby",
+  "perto",
   "admin", "api", "app", "www", "cdn", "auth", "login", "cadastro", "barbearia", "barbearias",
   "suporte", "ajuda", "termos", "privacidade", "static", "assets", "v1",
 ]);
@@ -127,15 +129,28 @@ export const organizationProfileSchema = z.object({
 });
 
 /** PATCH: qualquer subconjunto dos campos editáveis, ao menos um. Campos desconhecidos são recusados. */
+/** Localização da barbearia (ADR-047): as duas juntas, ou as duas nulas. */
+export const locationSchema = z.object({
+  latitude: z.number().min(-90).max(90).nullable(),
+  longitude: z.number().min(-180).max(180).nullable(),
+});
+
 export const updateOrganizationInput = organizationProfileSchema
   .extend(bookingRulesSchema.shape)
   .extend(staffPermissionsSchema.shape)
+  .extend(locationSchema.shape)
   .partial()
   .strict()
-  .refine((v) => Object.keys(v).length > 0, "nada para alterar");
+  .refine((v) => Object.keys(v).length > 0, "nada para alterar")
+  .refine((v) => (v.latitude === undefined) === (v.longitude === undefined) && (v.latitude === null) === (v.longitude === null), {
+    message: "envie latitude e longitude juntas",
+    path: ["latitude"],
+  });
 export type UpdateOrganizationInput = z.infer<typeof updateOrganizationInput>;
 
 export const organizationDetailsOutput = organizationOutput.extend({
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
   description: z.string().nullable(),
   phone: z.string().nullable(),
   email: z.string().nullable(),
@@ -162,4 +177,8 @@ export const cepLookupOutput = z.object({
   city: z.string(),
   state: z.string(),
 });
+
+/** Coordenadas aproximadas de um CEP (para o cliente que não liberou a localização). */
+export const cepLocationOutput = z.object({ cep: z.string(), city: z.string(), state: z.string(), latitude: z.number(), longitude: z.number() });
+export type CepLocation = z.infer<typeof cepLocationOutput>;
 export type CepLookupOutput = z.infer<typeof cepLookupOutput>;

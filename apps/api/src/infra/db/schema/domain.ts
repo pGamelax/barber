@@ -12,6 +12,7 @@ import {
   char,
   check,
   customType,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -87,6 +88,9 @@ export const organizations = pgTable(
     city: text("city"),
     state: text("state"),
     postalCode: text("postal_code"),
+    /** Localização para "barbearias perto de você" (ADR-047). Nulas = não aparece na busca. */
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
     country: char("country", { length: 2 }).notNull().default("BR"),
     status: organizationStatus("status").notNull().default("active"),
     isPublished: boolean("is_published").notNull().default(false),
@@ -107,6 +111,11 @@ export const organizations = pgTable(
       sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${t.slug}) between 3 and 60`,
     ),
     check("organizations_slot_interval", sql`${t.bookingSlotIntervalMinutes} between 5 and 120`),
+    check(
+      "organizations_location",
+      sql`(${t.latitude} is null and ${t.longitude} is null) or (${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180)`,
+    ),
+    index("organizations_location_idx").on(t.latitude, t.longitude),
   ],
 );
 

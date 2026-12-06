@@ -80,3 +80,26 @@ export const myAppointment = z.object({
   cancelUntil: instant.nullable(),
 });
 export type MyAppointment = z.infer<typeof myAppointment>;
+
+/** Barbearias perto do cliente (ADR-047). */
+export const NEARBY_RADII_KM = [1, 3, 5, 10, 20] as const;
+export const nearbyQuery = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  radiusKm: z.coerce.number().min(0.5).max(50).default(5),
+});
+export const nearbyOutput = z.object({
+  items: z.array(
+    z.object({
+      slug: z.string(),
+      name: z.string(),
+      district: z.string().nullable(),
+      city: z.string().nullable(),
+      state: z.string().nullable(),
+      distanceKm: z.number(),
+      /** Menor preço entre os serviços ativos ("a partir de"). */
+      priceFromCents: z.number().nullable(),
+    }),
+  ),
+});
+export type NearbyOrganization = z.infer<typeof nearbyOutput>["items"][number];
