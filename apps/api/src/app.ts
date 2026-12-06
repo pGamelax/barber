@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import cors from "@fastify/cors";
+import { isDevLanOrigin } from "./auth/dev-origins.js";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
@@ -56,7 +57,12 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   await app.register(helmet);
   await app.register(cors, {
-    origin: deps.env.TRUSTED_ORIGINS.filter((o) => o.startsWith("http")),
+    origin: (origin, cb) => {
+      const listed = deps.env.TRUSTED_ORIGINS.filter((o) => o.startsWith("http"));
+      // Fora de produção, aceita também o app aberto pelo IP da rede local (dev-origins.ts).
+      const ok = !origin || listed.includes(origin) || (deps.env.NODE_ENV !== "production" && isDevLanOrigin(origin));
+      cb(null, ok);
+    },
     credentials: true,
     // O padrão do @fastify/cors libera só GET/HEAD/POST: PATCH e DELETE vindos do navegador
     // (salvar configurações, excluir conta) seriam bloqueados no preflight.
