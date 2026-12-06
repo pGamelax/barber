@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDb, createPool, type Database } from "../src/infra/db/client.js";
 import { withDbContext } from "../src/infra/db/context.js";
 import { appointments } from "../src/infra/db/schema/index.js";
-import { mapDatabaseError } from "../src/shared/errors.js";
+import { findPgError, mapDatabaseError } from "../src/shared/errors.js";
 import { testUrls } from "./env.js";
 import { seedOrg, superuserPool, type SeededOrg } from "./helpers.js";
 
@@ -64,14 +64,40 @@ function nextSlot(hour = 14): Date {
 describe("reservas simultâneas", () => {
   it("30 reservas paralelas no mesmo horário → exatamente 1 sucesso, 29 SLOT_UNAVAILABLE", async () => {
     const start = nextSlot();
+    // Diagnóstico de falha intermitente vista no CI (todas as 30 esperaram ~15 s): se algo
+    // demorar mais de 3 s, registra no log o que cada conexão está esperando no banco.
+    let snapshot: unknown[] | undefined;
+    const watchdog = setTimeout(async () => {
+      const { rows } = await su
+        .query(
+          `select a.pid, a.state, a.wait_event_type, a.wait_event, now() - a.xact_start as tx_age,
+                  pg_blocking_pids(a.pid) as blocked_by, left(a.query, 80) as query
+             from pg_stat_activity a
+            where a.usename = 'barber_app' and a.datname = current_database()
+            order by a.xact_start`,
+        )
+        .catch((e: unknown) => ({ rows: [{ erro: String(e) }] }));
+      snapshot = rows;
+      console.log("[diagnóstico concorrência] conexões após 3 s:", JSON.stringify(rows, null, 1));
+    }, 3000);
+
+    const t0 = Date.now();
     const results = await Promise.allSettled(Array.from({ length: 30 }, () => book(A, start, 30)));
+    clearTimeout(watchdog);
+
+    const codes: Record<string, number> = {};
+    for (const r of results) {
+      const k = r.status === "fulfilled" ? "ok" : (findPgError(r.reason)?.code ?? String(r.reason).slice(0, 60));
+      codes[k] = (codes[k] ?? 0) + 1;
+    }
+    const detail = `${Date.now() - t0} ms; códigos: ${JSON.stringify(codes)}${snapshot ? "; ver [diagnóstico concorrência] no log" : ""}`;
 
     const ok = results.filter((r) => r.status === "fulfilled");
     const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-    expect(ok).toHaveLength(1);
-    expect(failed).toHaveLength(29);
+    expect(ok, detail).toHaveLength(1);
+    expect(failed, detail).toHaveLength(29);
     for (const f of failed) {
-      expect(mapDatabaseError(f.reason)?.code).toBe(ErrorCode.SLOT_UNAVAILABLE);
+      expect(mapDatabaseError(f.reason)?.code, detail).toBe(ErrorCode.SLOT_UNAVAILABLE);
       expect(mapDatabaseError(f.reason)?.statusCode).toBe(409);
     }
 

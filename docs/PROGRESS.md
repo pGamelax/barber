@@ -134,6 +134,8 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Problemas conhecidos
 
+- **Teste de concorrência intermitente (em investigação):** o teste "30 reservas paralelas" falhou 2 vezes (uma no CI, uma local) com as 30 tentativas esperando ~15 s até o tempo limite, em vez de 1 sucesso e 29 recusas. Não reproduzido em dezenas de execuções, nem com CPU sobrecarregada e autenticação por senha. O teste agora registra códigos de erro e as esperas no banco quando passa de 3 s, e o CI liga `log_lock_waits` e mostra o log do Postgres em falhas. A trava em si (constraint de exclusão) nunca deixou passar duas reservas: nas falhas, nenhuma foi gravada.
+
 - Login com Google/Apple ainda sem botão no app (servidor pronto; falta criar as credenciais nos consoles do Google e da Apple).
 - Identificador do app (`pro.clashdata.barber`) e nome "Barber" são provisórios (P-10).
 - Tela de cadastro de barbearia carrega ~550 KB por causa do zod no navegador; otimizar na Fase 2.
