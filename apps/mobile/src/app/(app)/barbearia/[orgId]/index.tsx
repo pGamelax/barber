@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useOrganization } from "@/features/organizations";
+import { useSchedule } from "@/features/schedule";
 import { useServices } from "@/features/services";
 import { useTeam } from "@/features/team";
 import { Banner, colors, fonts, Icon, IconButton, initials, radius, Screen, space, Tag, Text, useIsWide } from "@/ui";
@@ -17,6 +18,7 @@ export default function Today() {
   const services = useServices(orgId);
   const staff = org.data ? org.data.myRole !== "barber" : false;
   const team = useTeam(staff ? orgId : undefined);
+  const schedule = useSchedule(staff ? orgId : undefined);
   const wide = useIsWide();
 
   const o = org.data;
@@ -30,7 +32,13 @@ export default function Today() {
     { key: "dados", title: "Dados e endereço", hint: "Telefone e onde fica a barbearia.", done: !!(o?.phone && o?.addressLine), go: () => path("/mais/configuracoes") },
     { key: "servicos", title: "Serviços", hint: "O que você oferece, com preço e duração.", done: activeServices > 0, go: () => path("/mais/servicos") },
     { key: "equipe", title: "Profissionais", hint: "Quem atende e quais serviços faz.", done: activeBarbers > 0, go: () => path("/equipe") },
-    { key: "horarios", title: "Horários de atendimento", hint: "Funcionamento, jornadas e folgas.", done: false, soon: true },
+    {
+      key: "horarios",
+      title: "Horários de atendimento",
+      hint: "Dias e horas em que a barbearia atende.",
+      done: (schedule.data?.businessHours.length ?? 0) > 0,
+      go: () => path("/mais/horarios"),
+    },
     { key: "publicar", title: "Página de agendamento", hint: "O link para seus clientes marcarem.", done: false, soon: true },
   ];
   const next = steps.find((s) => !s.done && !s.soon);
@@ -88,7 +96,7 @@ export default function Today() {
               <View style={{ gap: 4 }}>
                 <Text style={styles.heroTitle}>{next ? next.title : "Tudo pronto por enquanto"}</Text>
                 <Text style={styles.heroText}>
-                  {next ? next.hint : "Horários e página de agendamento chegam nas próximas etapas. Avisaremos por aqui."}
+                  {next ? next.hint : "A página de agendamento chega na próxima etapa. Avisaremos por aqui."}
                 </Text>
               </View>
               {next?.go ? (

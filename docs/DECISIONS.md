@@ -9,6 +9,13 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-042 — Regras de horários (funcionamento, jornadas, folgas e bloqueios)
+**Status:** Aprovada (2026-12-06, recomendações aceitas pelo responsável pelo produto)
+**Funcionamento:** faixas semanais por dia (várias por dia, ex.: 9–12 e 13–19), em hora local do fuso da barbearia, de 5 em 5 minutos, até 24:00. Dia sem faixa = fechado. Faixas do mesmo dia não se sobrepõem: o banco recusa (`EXCLUDE … tsrange '[)'`), e encostar é permitido.
+**Jornada do profissional:** sem faixas próprias, segue o funcionamento. Com faixas próprias, cada uma precisa caber inteira numa faixa de funcionamento do mesmo dia (verificado na API ao salvar). Se o dono reduzir o funcionamento depois, vale a interseção (DATABASE §8.2): ninguém atende com a barbearia fechada.
+**Folgas, fechamentos e bloqueios:** `availability_exceptions` com instantes reais (`timestamptz`), convertidos pelo banco a partir de data/hora local no fuso da barbearia. Dia inteiro vai da meia-noite do primeiro dia à meia-noite seguinte ao último (até 1 ano). Sem profissional = barbearia inteira fechada. Por enquanto só exceções de indisponibilidade; disponibilidade extra (`available`) fica para quando a agenda pedir. Feriados: o dono cadastra os dias em que fecha, sem lista automática.
+**Quem altera:** dono e gerente: tudo. Barbeiro: a própria jornada e as próprias folgas se "Barbeiros ajustam o próprio horário"; os próprios bloqueios de horário se "Barbeiros bloqueiam horários" (P-19). Todos da equipe consultam.
+
 ### ADR-041 — Visual "Cadeira" (direção B) no app de gestão
 **Status:** Aprovada (2026-12-06, escolhida pelo responsável pelo produto entre duas direções desenhadas)
 **Decisão:** cores do ADR-037 mantidas. Títulos e números em **Space Grotesk** (carregada com `expo-font`, igual em iOS, Android e web); texto corrido na fonte do sistema (San Francisco, Roboto, Segoe), que já é próxima e não pesa no download. Cartões grandes com cantos de 20–24 px, botões e seleções em pílula, seleção em creme e verde só na ação principal, no item ativo e no botão flutuante "+".

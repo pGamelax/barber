@@ -317,6 +317,72 @@ try {
   await page.screenshot({ path: `${SHOTS}12-equipe-celular.png`, fullPage: true });
   await page.setViewportSize({ width: 1280, height: 860 });
 
+  // Fase 2, entrega 4: horários.
+  const val = async (id: string) => (await byTestId(page, id)).inputValue();
+  await tab(page, "mais");
+  await (await byTestId(page, "go-hours")).click();
+  await byTestId(page, "hours-suggestion");
+  await (await byTestId(page, "day-1-end-0")).fill("1200");
+  await (await byTestId(page, "day-1-add")).click();
+  await (await byTestId(page, "day-1-end-1")).fill("1900");
+  await (await byTestId(page, "day-1-copy")).click();
+  if ((await val("day-5-end-1")) !== "19:00" || (await val("day-5-end-0")) !== "12:00") throw new Error("copiar segunda não repetiu as faixas");
+  await (await byTestId(page, "day-6-remove-1")).click();
+  await (await byTestId(page, "day-6-end-0")).fill("1400");
+  await (await byTestId(page, "day-2-end-0")).fill("1400");
+  await (await byTestId(page, "hours-save")).click();
+  await byTestId(page, "day-2-error");
+  await (await byTestId(page, "day-2-end-0")).fill("1200");
+  await (await byTestId(page, "hours-save")).click();
+  await byTestId(page, "hours-saved");
+  await page.reload();
+  if ((await val("day-6-end-0")) !== "14:00" || (await val("day-1-start-1")) !== "13:00") throw new Error("horário não persistiu");
+  step("funcionamento com almoço, copiar para os outros dias, sobreposição avisada, salvo e mantido");
+  await page.screenshot({ path: `${SHOTS}13-horarios-desktop.png`, fullPage: true });
+
+  await (await byTestId(page, "hours-section-profissionais")).click();
+  if ((await (await byTestId(page, `barber-hours-summary-${pro}`)).textContent()) !== "Segue o horário da barbearia") throw new Error("jornada padrão");
+  await (await byTestId(page, `barber-hours-${pro}`)).click();
+  await (await byTestId(page, "follow-business")).click();
+  await (await byTestId(page, "bday-1-toggle")).click();
+  await (await byTestId(page, "bday-2-end-1")).fill("2000");
+  await (await byTestId(page, "barber-hours-save")).click();
+  await byTestId(page, "barber-hours-error");
+  await (await byTestId(page, "bday-2-end-1")).fill("1800");
+  await (await byTestId(page, "barber-hours-save")).click();
+  const summary = (await (await byTestId(page, `barber-hours-summary-${pro}`)).textContent()) ?? "";
+  if (summary.startsWith("Segue") || !summary.includes("Ter 09:00–12:00, 13:00–18:00") || summary.includes("Seg")) throw new Error(`jornada: ${summary}`);
+  step("jornada própria do profissional (folga na segunda); fora do funcionamento é recusada");
+
+  await (await byTestId(page, "hours-section-folgas")).click();
+  await byTestId(page, "timeoff-empty");
+  await (await byTestId(page, "new-timeoff")).click();
+  await (await byTestId(page, "to-start-date")).fill("24122027");
+  await (await byTestId(page, "to-end-date")).fill("25122027");
+  await (await byTestId(page, "to-reason")).fill("Natal");
+  await (await byTestId(page, "to-submit")).click();
+  await byTestId(page, "timeoff-Natal");
+  await (await byTestId(page, "new-timeoff")).click();
+  await (await byTestId(page, "to-kind-horario")).click();
+  await page.getByRole("radio", { name: new RegExp(pro) }).filter({ visible: true }).click();
+  await (await byTestId(page, "to-start-date")).fill("15032027");
+  await (await byTestId(page, "to-start-time")).fill("1500");
+  await (await byTestId(page, "to-end-time")).fill("1400");
+  await (await byTestId(page, "to-reason")).fill("Consulta");
+  await (await byTestId(page, "to-submit")).click();
+  await page.getByText("o fim precisa ser depois do início").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  await (await byTestId(page, "to-end-time")).fill("1630");
+  await (await byTestId(page, "to-submit")).click();
+  const consulta = await byTestId(page, "timeoff-Consulta");
+  if (!(await consulta.textContent())?.includes("15/03/2027, 15:00–16:30")) throw new Error("bloqueio no horário local");
+  await (await byTestId(page, "timeoff-remove-Natal")).click();
+  await page.getByTestId("timeoff-Natal").waitFor({ state: "detached", timeout: 10_000 });
+  step("fechamento da barbearia (Natal), bloqueio de um profissional e remoção");
+
+  await tab(page, "index");
+  await page.waitForFunction(() => document.querySelector('[data-testid="step-horarios"]')?.getAttribute("aria-label")?.endsWith("feito"), null, { timeout: 10_000 });
+  step("'Hoje' marca os horários como feitos");
+
   await page.goto(WEB);
   if ((await (await byTestId(page, "org-title")).textContent()) !== shopName) throw new Error("início não voltou para a última barbearia");
   step("abrir o app volta direto para a última barbearia");
@@ -341,6 +407,10 @@ try {
   await (await byTestId(page, "go-services")).click();
   await byTestId(page, "service-Barba");
   await page.screenshot({ path: `${SHOTS}10-servicos-celular.png` });
+  await tab(page, "mais");
+  await (await byTestId(page, "go-hours")).click();
+  await byTestId(page, "day-1");
+  await page.screenshot({ path: `${SHOTS}14-horarios-celular.png` });
   await tab(page, "agenda");
   await byTestId(page, "coming-soon");
   step("layout de celular: abas em pílula, Mais, Serviços e Agenda (em breve)");
@@ -359,8 +429,9 @@ try {
   await page.waitForURL(/\/entrar/, { timeout: 15_000 });
   step("sair encerra a sessão e protege as rotas de novo");
 
-  // 401/403 (sessão), 404 (CEP inexistente) e 409 (exclusão bloqueada) são respostas esperadas.
-  const relevant = consoleErrors.filter((e) => !/status of 40[1349]/.test(e));
+  // 400 (jornada fora do funcionamento), 401/403 (sessão), 404 (CEP inexistente) e 409 (exclusão
+  // bloqueada) são respostas esperadas dos testes acima.
+  const relevant = consoleErrors.filter((e) => !/status of 40[01349]/.test(e));
   if (relevant.length) {
     console.log("erros no console:", relevant);
     throw new Error("erros no console do navegador");

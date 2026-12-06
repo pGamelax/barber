@@ -29,6 +29,13 @@ export default function More() {
             onPress={() => go("/servicos")}
           />
           <MenuRow
+            testID="go-hours"
+            icon="calendar"
+            title="Horários"
+            hint={barber ? "Sua jornada, folgas e bloqueios" : "Funcionamento, jornadas, folgas e bloqueios"}
+            onPress={() => go("/horarios")}
+          />
+          <MenuRow
             testID="go-settings"
             icon="store"
             title="Dados e regras"
