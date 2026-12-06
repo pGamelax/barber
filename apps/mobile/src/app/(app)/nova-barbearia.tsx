@@ -33,7 +33,8 @@ export default function NewOrganization() {
         timezone: deviceTimezone(),
         ...(digits ? { phone: `+55${digits}` } : {}),
       });
-      router.replace({ pathname: "/barbearia/[orgId]", params: { orgId: org.id } });
+      // Segue direto para o passo a passo da configuração.
+      router.replace(`/configurar/${org.id}` as never);
     } catch (e) {
       if (e instanceof ApiError && e.code === "SLUG_TAKEN") setErrors({ slug: "Este endereço já está em uso. Escolha outro." });
       else setErrors({ form: e instanceof Error ? e.message : "Algo deu errado." });
@@ -45,7 +46,7 @@ export default function NewOrganization() {
       <Brand />
       <Stack gap={8}>
         <Text variant="display">Sua barbearia</Text>
-        <Text>Comece com 14 dias de teste grátis. Você pode mudar tudo depois.</Text>
+        <Text>Comece com 14 dias de teste grátis. Depois disso, em 5 passos rápidos, sua página fica pronta para receber agendamentos.</Text>
       </Stack>
       {errors.form ? <Banner tone="error">{errors.form}</Banner> : null}
       <Stack>
@@ -59,7 +60,7 @@ export default function NewOrganization() {
             setSlug(v.toLowerCase());
           }}
           autoCapitalize="none"
-          hint={`Seus clientes vão agendar em …/barbearia/${effectiveSlug || "sua-barbearia"}`}
+          hint={`O link dos seus clientes vai terminar em /s/${effectiveSlug || "sua-barbearia"}`}
           error={errors.slug}
         />
         <TextField

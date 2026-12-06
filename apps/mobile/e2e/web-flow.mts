@@ -117,6 +117,11 @@ try {
   await (await byTestId(page, "org-phone")).fill("11 98888-7777");
   await page.screenshot({ path: `${SHOTS}04-nova-barbearia.png` });
   await (await byTestId(page, "org-submit")).click();
+  // Logo depois de criar, o assistente de configuração (testado inteiro em setup-flow.mts).
+  if ((await (await byTestId(page, "setup-step")).textContent()) !== "Passo 1 de 5") throw new Error("assistente não abriu no passo 1");
+  await page.screenshot({ path: `${SHOTS}04b-assistente.png` });
+  await (await byTestId(page, "setup-exit")).click();
+  step("barbearia criada; abre o assistente de configuração; 'Continuar depois' leva ao painel");
   const title = await byTestId(page, "org-title");
   if ((await title.textContent()) !== shopName) throw new Error("painel sem o nome da barbearia");
   await byTestId(page, "setup-card");
@@ -175,11 +180,12 @@ try {
   step("telefone inválido mostra erro no campo e não salva");
   await tab(page, "index");
   await page.waitForFunction(() => document.querySelector('[data-testid="step-dados"]')?.getAttribute("aria-label")?.endsWith("feito"), null, { timeout: 10_000 });
-  const next = await byTestId(page, "setup-next-servicos");
-  step("'Hoje' marca dados e endereço como feitos e sugere os serviços");
+  await byTestId(page, "setup-next-servicos");
+  step("'Hoje' marca o endereço como feito e sugere os serviços");
 
-  // Fase 2, entrega 2: serviços (pelo passo a passo de "Hoje").
-  await next.click();
+  // Fase 2, entrega 2: serviços (pela tela de serviços; o dono também tem o assistente).
+  await tab(page, "mais");
+  await (await byTestId(page, "go-services")).click();
   await byTestId(page, "services-empty");
   step("serviços: lista vazia com orientação");
 
