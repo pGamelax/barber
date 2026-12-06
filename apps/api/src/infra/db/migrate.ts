@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { isMain } from "../../shared/is-main.js";
 import { installQueues } from "../queue/install.js";
 
 export async function runMigrations(connectionString: string): Promise<void> {
@@ -20,7 +21,7 @@ export async function runMigrations(connectionString: string): Promise<void> {
   await installQueues(connectionString);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const url = process.env.MIGRATOR_DATABASE_URL;
   if (!url) {
     console.error("MIGRATOR_DATABASE_URL não definida");

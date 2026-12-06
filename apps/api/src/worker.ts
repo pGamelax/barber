@@ -33,7 +33,15 @@ const boss = new PgBoss({
   reindex: false,
 });
 boss.on("error", (err) => log.error({ err }, "pg-boss"));
-await boss.start();
+try {
+  await boss.start();
+} catch (err) {
+  if (err instanceof Error && /not installed/i.test(err.message)) {
+    log.fatal("Fila não instalada no banco. Rode as migrations antes: MIGRATOR_DATABASE_URL=... pnpm db:migrate");
+    process.exit(1);
+  }
+  throw err;
+}
 
 await boss.work<EmailJobData>(
   QUEUES.email.name,

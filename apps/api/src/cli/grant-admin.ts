@@ -7,6 +7,7 @@
  * O usuário ainda precisa ativar 2FA para usar o painel (requirePlatformAdmin).
  */
 import pg from "pg";
+import { isMain } from "../shared/is-main.js";
 
 export async function grantPlatformAdmin(connectionString: string, email: string): Promise<{ userId: string; created: boolean }> {
   const client = new pg.Client({ connectionString });
@@ -41,7 +42,7 @@ export async function grantPlatformAdmin(connectionString: string, email: string
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const url = process.env.MIGRATOR_DATABASE_URL;
   const email = process.argv[2];
   if (!url || !email) {
