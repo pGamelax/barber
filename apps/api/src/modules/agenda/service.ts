@@ -26,6 +26,7 @@ import {
 } from "../../infra/db/schema/index.js";
 import { AppError, errors } from "../../shared/errors.js";
 import { insertAppointment } from "../appointments/index.js";
+import { notifyCustomer } from "../notifications/index.js";
 import {
   computeSlots,
   freeWindows,
@@ -53,16 +54,14 @@ async function audit(
   entityId: string,
   metadata: Record<string, unknown> = {},
 ) {
-  await tx
-    .insert(auditLogs)
-    .values({
-      organizationId: ctx.orgId,
-      actorUserId: ctx.userId,
-      action,
-      entityType: "appointment",
-      entityId,
-      metadata,
-    });
+  await tx.insert(auditLogs).values({
+    organizationId: ctx.orgId,
+    actorUserId: ctx.userId,
+    action,
+    entityType: "appointment",
+    entityId,
+    metadata,
+  });
 }
 
 async function orgInfo(tx: Tx, orgId: string) {
@@ -215,7 +214,11 @@ export async function getAgenda(
       const mine = await myBarberId(tx, ctx);
       // Barbeiro vê só a própria agenda (dados de clientes de outros ficam de fora, P-21).
       const list = await tx
-        .select({ id: barbers.id, displayName: barbers.displayName, photoId: barbers.photoMediaId })
+        .select({
+          id: barbers.id,
+          displayName: barbers.displayName,
+          photoId: barbers.photoMediaId,
+        })
         .from(barbers)
         .where(
           and(
@@ -567,6 +570,8 @@ export async function createManualAppointment(
         services: r.ordered.length,
         newCustomer: createdCustomer,
       });
+      // Cliente com conta recebe a confirmação também quando a equipe marca (ADR-049).
+      await notifyCustomer(tx, ap.id, "confirmed");
       return ap.id;
     },
   );
@@ -633,6 +638,14 @@ export async function updateAppointmentStatus(
         })
         .where(eq(appointments.id, id));
       await audit(tx, ctx, `appointment.${status}`, id, { from: a.status });
+      // E-mail ao cliente (ADR-049): confirmação de pedido e cancelamento pela barbearia.
+      if (status === "confirmed" && a.status === "pending")
+        await notifyCustomer(tx, id, "confirmed");
+      if (status === "cancelled")
+        await notifyCustomer(tx, id, "cancelled", {
+          by: "barbershop",
+          reason: reason ?? null,
+        });
     },
   );
 }

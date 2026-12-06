@@ -17,19 +17,79 @@ const teamInvite = z.object({
   expiresDays: z.number().int().positive(),
 });
 
+/** Agendamento do cliente (ADR-049): instantâneo dos dados no momento da mudança. */
+const appointment = z.object({
+  name: z.string(),
+  organizationName: z.string(),
+  slug: z.string(),
+  when: z.string(),
+  barberName: z.string(),
+  services: z.array(z.string()).min(1),
+  totalCents: z.number().int().nonnegative(),
+  address: z.string().nullable(),
+  phone: z.string().nullable(),
+  cancelUntil: z.string().nullable(),
+});
+const appointmentCancelled = appointment.extend({
+  by: z.enum(["customer", "barbershop"]),
+  reason: z.string().nullable(),
+});
+
 export const emailJobSchema = z.discriminatedUnion("template", [
-  z.object({ template: z.literal("team_invite"), to: z.email(), data: teamInvite }),
-  z.object({ template: z.literal("verify_email"), to: z.email(), data: verifyEmail }),
-  z.object({ template: z.literal("reset_password"), to: z.email(), data: resetPassword }),
+  z.object({
+    template: z.literal("appointment_received"),
+    to: z.email(),
+    data: appointment,
+  }),
+  z.object({
+    template: z.literal("appointment_confirmed"),
+    to: z.email(),
+    data: appointment,
+  }),
+  z.object({
+    template: z.literal("appointment_cancelled"),
+    to: z.email(),
+    data: appointmentCancelled,
+  }),
+  z.object({
+    template: z.literal("team_invite"),
+    to: z.email(),
+    data: teamInvite,
+  }),
+  z.object({
+    template: z.literal("verify_email"),
+    to: z.email(),
+    data: verifyEmail,
+  }),
+  z.object({
+    template: z.literal("reset_password"),
+    to: z.email(),
+    data: resetPassword,
+  }),
 ]);
 export type EmailJob = z.infer<typeof emailJobSchema>;
 
 const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+  s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ] ?? c,
+  );
 
 /** Tema (ADR-037) adaptado ao e-mail: fundo creme, cartão branco, botão grafite com texto verde. */
-function layout(appName: string, title: string, paragraphs: string[], cta: { label: string; url: string }): string {
-  const body = paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.5">${p}</p>`).join("");
+function layout(
+  appName: string,
+  title: string,
+  paragraphs: string[],
+  cta: { label: string; url: string },
+  details = "",
+): string {
+  const body =
+    paragraphs
+      .map((p) => `<p style="margin:0 0 16px;line-height:1.5">${p}</p>`)
+      .join("") + details;
   return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#e6dcc8;font-family:Arial,Helvetica,sans-serif;color:#15171c">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px">
@@ -40,9 +100,101 @@ function layout(appName: string, title: string, paragraphs: string[], cta: { lab
 </td></tr></table></td></tr></table></body></html>`;
 }
 
-export function renderEmail(job: EmailJob, appName: string): MailMessage {
+const brl = (cents: number) =>
+  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+type Appt = z.infer<typeof appointment>;
+function apptRows(d: Appt): [string, string][] {
+  return [
+    ["Quando", d.when],
+    ["Profissional", d.barberName],
+    [d.services.length > 1 ? "Serviços" : "Serviço", d.services.join(" + ")],
+    ["Total", `${brl(d.totalCents)} (pagamento na barbearia)`],
+    ...(d.address ? ([["Endereço", d.address]] as [string, string][]) : []),
+    ...(d.phone ? ([["Telefone", d.phone]] as [string, string][]) : []),
+  ];
+}
+function apptTable(d: Appt): string {
+  const rows = apptRows(d)
+    .map(
+      ([k, v]) =>
+        `<tr><td style="padding:6px 12px 6px 0;color:#5c5850;font-size:14px;vertical-align:top;white-space:nowrap">${k}</td><td style="padding:6px 0;font-size:14px;font-weight:bold">${escapeHtml(v)}</td></tr>`,
+    )
+    .join("");
+  return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border-top:1px solid #e6dcc8;border-bottom:1px solid #e6dcc8;width:100%">${rows}</table>`;
+}
+const apptText = (d: Appt) =>
+  apptRows(d)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\n");
+
+/** Links do app do cliente (o worker sabe o endereço público; o payload só leva o slug). */
+export interface MailLinks {
+  clientUrl: string;
+}
+
+export function renderEmail(
+  job: EmailJob,
+  appName: string,
+  links: MailLinks = { clientUrl: "http://localhost:8082" },
+): MailMessage {
   const firstName = job.data.name.split(" ")[0] || job.data.name;
+  const client = links.clientUrl.replace(/\/$/, "");
   switch (job.template) {
+    case "appointment_received":
+    case "appointment_confirmed": {
+      const d = job.data;
+      const confirmed = job.template === "appointment_confirmed";
+      const subject = confirmed
+        ? `Horário confirmado: ${d.organizationName}, ${d.when}`
+        : `Pedido recebido: ${d.organizationName}, ${d.when}`;
+      const intro = confirmed
+        ? `Seu horário na <strong>${escapeHtml(d.organizationName)}</strong> está confirmado.`
+        : `A <strong>${escapeHtml(d.organizationName)}</strong> recebeu seu pedido e vai confirmar em breve. Avisaremos por e-mail.`;
+      const cancel = d.cancelUntil
+        ? `Se precisar, você pode cancelar pelo app até ${escapeHtml(d.cancelUntil)}.`
+        : "Se precisar cancelar, fale com a barbearia.";
+      const url = `${client}/horarios`;
+      return {
+        to: job.to,
+        subject,
+        html: layout(
+          appName,
+          confirmed ? "Horário confirmado" : "Pedido recebido",
+          [`Olá, ${escapeHtml(firstName)}!`, intro],
+          { label: "Ver meus horários", url },
+          apptTable(d) +
+            `<p style="margin:0 0 16px;line-height:1.5">${cancel}</p>`,
+        ),
+        text: `Olá, ${firstName}!\n\n${confirmed ? `Seu horário na ${d.organizationName} está confirmado.` : `A ${d.organizationName} recebeu seu pedido e vai confirmar em breve.`}\n\n${apptText(d)}\n\n${d.cancelUntil ? `Você pode cancelar pelo app até ${d.cancelUntil}.` : "Se precisar cancelar, fale com a barbearia."}\n\nMeus horários: ${url}`,
+      };
+    }
+    case "appointment_cancelled": {
+      const d = job.data;
+      const byShop = d.by === "barbershop";
+      const subject = `Horário cancelado: ${d.organizationName}, ${d.when}`;
+      const intro = byShop
+        ? `A <strong>${escapeHtml(d.organizationName)}</strong> cancelou seu horário.`
+        : `Seu horário na <strong>${escapeHtml(d.organizationName)}</strong> foi cancelado, como você pediu.`;
+      const lines = [
+        `Olá, ${escapeHtml(firstName)}!`,
+        intro,
+        ...(byShop && d.reason ? [`Motivo: ${escapeHtml(d.reason)}`] : []),
+      ];
+      const url = `${client}/b/${encodeURIComponent(d.slug)}`;
+      return {
+        to: job.to,
+        subject,
+        html: layout(
+          appName,
+          "Horário cancelado",
+          lines,
+          { label: "Marcar outro horário", url },
+          apptTable(d),
+        ),
+        text: `Olá, ${firstName}!\n\n${byShop ? `A ${d.organizationName} cancelou seu horário.` : `Seu horário na ${d.organizationName} foi cancelado, como você pediu.`}${byShop && d.reason ? `\nMotivo: ${d.reason}` : ""}\n\n${apptText(d)}\n\nMarcar outro horário: ${url}`,
+      };
+    }
     case "team_invite": {
       const d = job.data;
       const subject = `${d.inviterName} convidou você para a equipe da ${d.organizationName}`;
@@ -55,7 +207,10 @@ export function renderEmail(job: EmailJob, appName: string): MailMessage {
       return {
         to: job.to,
         subject,
-        html: layout(appName, "Convite para a equipe", lines, { label: "Aceitar convite", url: d.url }),
+        html: layout(appName, "Convite para a equipe", lines, {
+          label: "Aceitar convite",
+          url: d.url,
+        }),
         text: `Olá, ${firstName}!\n\n${d.inviterName} convidou você para a equipe da ${d.organizationName} como ${d.roleLabel}.\nUse este e-mail (${job.to}) para entrar ou criar sua conta. Válido por ${d.expiresDays} dias, uso único:\n${d.url}\n\nSe você não esperava este convite, ignore esta mensagem.`,
       };
     }
@@ -69,7 +224,10 @@ export function renderEmail(job: EmailJob, appName: string): MailMessage {
       return {
         to: job.to,
         subject,
-        html: layout(appName, "Confirme seu e-mail", lines, { label: "Confirmar e-mail", url: job.data.url }),
+        html: layout(appName, "Confirme seu e-mail", lines, {
+          label: "Confirmar e-mail",
+          url: job.data.url,
+        }),
         text: `Olá, ${firstName}!\n\nPara ativar sua conta no ${appName}, confirme seu e-mail (link válido por 1 hora):\n${job.data.url}\n\nSe você não criou uma conta, ignore esta mensagem.`,
       };
     }
@@ -83,7 +241,10 @@ export function renderEmail(job: EmailJob, appName: string): MailMessage {
       return {
         to: job.to,
         subject,
-        html: layout(appName, "Redefinir senha", lines, { label: "Criar nova senha", url: job.data.url }),
+        html: layout(appName, "Redefinir senha", lines, {
+          label: "Criar nova senha",
+          url: job.data.url,
+        }),
         text: `Olá, ${firstName}!\n\nPara criar uma nova senha no ${appName}, use o link abaixo (válido por 1 hora, uso único):\n${job.data.url}\n\nSe não foi você, ignore esta mensagem.`,
       };
     }
