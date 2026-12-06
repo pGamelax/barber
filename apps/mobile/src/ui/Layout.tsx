@@ -1,14 +1,21 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { colors, radius, space, WIDE_BREAKPOINT } from "./theme";
+import { colors, fonts, radius, space, WIDE_BREAKPOINT } from "./theme";
 import { Text } from "./Text";
+
+/**
+ * Espaço que a barra de abas flutuante ocupa embaixo (0 fora das abas ou no computador,
+ * onde o menu é lateral). As telas dentro das abas rolam por baixo dela sem esconder conteúdo.
+ */
+export const TabBarInsetContext = createContext(0);
 
 /** Página com rolagem e conteúdo centralizado. `narrow` para formulários; `wide` para gestão. */
 export function Screen({ children, width = "narrow" }: { children: ReactNode; width?: "narrow" | "wide" }) {
+  const tabInset = useContext(TabBarInsetContext);
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+    <SafeAreaView style={styles.safe} edges={tabInset ? ["top"] : ["top", "bottom"]}>
+      <ScrollView contentContainerStyle={[styles.scroll, tabInset ? { paddingBottom: tabInset + space.xl } : null]} keyboardShouldPersistTaps="handled">
         <View style={[styles.content, { maxWidth: width === "narrow" ? 440 : 1120 }]}>{children}</View>
       </ScrollView>
     </SafeAreaView>
@@ -59,27 +66,25 @@ export function Brand() {
           <View key={i} style={styles.stripe} />
         ))}
       </View>
-      <Text variant="eyebrow" style={{ color: colors.text }}>
-        Barber
-      </Text>
+      <Text style={{ fontFamily: fonts.display, fontSize: 15, letterSpacing: 1.5, color: colors.text, textTransform: "uppercase" }}>Barber</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
-  scroll: { flexGrow: 1, paddingHorizontal: space.xl, paddingVertical: space.xxl },
+  scroll: { flexGrow: 1, paddingHorizontal: space.lg, paddingTop: space.xl, paddingBottom: space.xxl },
   content: { width: "100%", alignSelf: "center", gap: space.xl },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
     borderWidth: 1,
-    borderColor: colors.line,
-    padding: space.xl,
+    borderColor: "transparent",
+    padding: space.xl - 4,
     gap: space.sm,
   },
-  cardActive: { borderColor: colors.accent, backgroundColor: colors.surfaceRaised },
-  banner: { borderRadius: radius.md, paddingHorizontal: space.lg, paddingVertical: space.md },
+  cardActive: { borderColor: colors.lineStrong, backgroundColor: colors.surfaceRaised },
+  banner: { borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.md },
   brand: { flexDirection: "row", alignItems: "center", gap: space.sm },
   stripes: { flexDirection: "row", gap: 3 },
   stripe: { width: 4, height: 16, backgroundColor: colors.accent, borderRadius: 1, transform: [{ skewX: "-20deg" }] },

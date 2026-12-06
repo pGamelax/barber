@@ -1,9 +1,9 @@
-import { Link, router, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { goBack } from "@/features/session";
 import { BarberForm } from "@/features/BarberForm";
 import { useCreateBarber } from "@/features/team";
 import { authClient } from "@/lib/auth-client";
-import { Brand, Button, Screen, Text } from "@/ui";
+import { Screen, ScreenHeader, Text } from "@/ui";
 
 /** Cadastra profissional sem app (P-13) ou o próprio perfil ("eu também atendo", ?eu=1). */
 export default function NewBarber() {
@@ -13,13 +13,7 @@ export default function NewBarber() {
   const create = useCreateBarber(orgId);
   return (
     <Screen>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Brand />
-        <Link href={{ pathname: "/barbearia/[orgId]/equipe", params: { orgId } }} asChild>
-          <Button variant="ghost" label="Cancelar" />
-        </Link>
-      </View>
-      <Text variant="display">{self ? "Eu também atendo" : "Novo profissional"}</Text>
+      <ScreenHeader title={self ? "Eu também atendo" : "Novo profissional"} onBack={() => goBack(`/barbearia/${orgId}/equipe`)} backLabel="Cancelar" />
       <Text variant="small">
         {self
           ? "Cria o seu perfil de profissional: você passa a aparecer na agenda e para os clientes."
@@ -32,7 +26,7 @@ export default function NewBarber() {
         submitting={create.isPending}
         onSubmit={async (v) => {
           await create.mutateAsync({ displayName: v.displayName, bio: v.bio, serviceIds: v.serviceIds, linkSelf: self });
-          router.replace({ pathname: "/barbearia/[orgId]/equipe", params: { orgId } });
+          router.dismissTo(`/barbearia/${orgId}/equipe` as never);
         }}
       />
     </Screen>

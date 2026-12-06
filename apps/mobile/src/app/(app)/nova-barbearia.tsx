@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { goBack } from "@/features/session";
 import { useState } from "react";
 import { slugSchema } from "@barber/shared";
 import { ApiError } from "@/lib/api";
@@ -72,7 +73,7 @@ export default function NewOrganization() {
           error={errors.phone}
         />
         <Button testID="org-submit" label="Criar barbearia" onPress={submit} loading={create.isPending} />
-        <Button variant="ghost" label="Cancelar" onPress={() => router.back()} />
+        <Button variant="ghost" label="Cancelar" onPress={() => goBack()} />
       </Stack>
     </Screen>
   );

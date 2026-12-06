@@ -9,6 +9,18 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-041 — Visual "Cadeira" (direção B) no app de gestão
+**Status:** Aprovada (2026-12-06, escolhida pelo responsável pelo produto entre duas direções desenhadas)
+**Decisão:** cores do ADR-037 mantidas. Títulos e números em **Space Grotesk** (carregada com `expo-font`, igual em iOS, Android e web); texto corrido na fonte do sistema (San Francisco, Roboto, Segoe), que já é próxima e não pesa no download. Cartões grandes com cantos de 20–24 px, botões e seleções em pílula, seleção em creme e verde só na ação principal, no item ativo e no botão flutuante "+".
+**Navegação:** abas fixas da barbearia — Hoje · Agenda · Clientes · Equipe · Mais (barbeiro: Hoje · Agenda · Mais). No celular, barra em pílula flutuante; no computador (≥ 900 px), menu lateral. A barbearia atual aparece no topo e troca por ali. Serviços, Dados e regras e Conta ficam em "Mais". Agenda e Clientes mostram "em breve" até as fases deles.
+**Dependências novas:** `expo-font` e `@expo-google-fonts/space-grotesk` (fonte com licença OFL, empacotada no app; sem requisição ao Google em tempo de uso).
+
+### ADR-040 — Um app para a gestão e outro para o cliente
+**Status:** Aprovada (2026-12-06). **Substitui em parte o ADR-034** (que previa um app único para todos).
+**Contexto:** um app só obriga a loja, as avaliações e a navegação a falar com dois públicos; o seletor "cliente ou barbearia" era a parte mais confusa do app.
+**Decisão:** o app Expo atual (`apps/mobile`) é o **app de gestão** (proprietário, gerente, barbeiro), em iOS, Android e web. O cliente agenda, no lançamento, pela **página web da barbearia** (P-14), sem instalar nada. O **app do cliente** vem depois, junto do marketplace, como outro app no mesmo monorepo, com a mesma conta e a mesma API; componentes visuais e regras ficam em pacotes compartilhados quando o segundo app existir.
+**Consequências:** a área "Agendar um horário" sai do app de gestão; o início leva direto à barbearia. Duas páginas nas lojas e dois ciclos de revisão quando o app do cliente existir. Nomes dos dois apps: com o P-10.
+
 ### ADR-039 — Equipe: convites por e-mail e quem gerencia quem
 **Status:** Aprovada (2026-12-06; regras de permissão implementadas como recomendado, ajustáveis pelo responsável pelo produto)
 **Convite:** token aleatório de 32 bytes enviado só no e-mail; o banco guarda apenas o SHA-256 (quem lê o banco ou um backup não consegue aceitar convites). Vale 7 dias, uso único, um convite pendente por e-mail em cada barbearia (convite vencido é cancelado ao enviar outro). O link abre `/convite?token=…` no app (`APP_PUBLIC_URL`).
@@ -42,7 +54,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 **Limite conhecido:** sessões abertas *antes* de o 2FA ser ativado continuam válidas até expirarem pela regra de 12 h.
 
 ### ADR-034 — Gestão da barbearia no app Expo, também no navegador
-**Status:** Aprovada (2026-12-05)
+**Status:** Aprovada (2026-12-05); o "app único para cliente e equipe" foi **substituído pelo ADR-040**
 **Decisão:** o app Expo é o produto único para cliente, barbeiro, gerente e proprietário, publicado em iOS, Android **e web** (Expo Router + react-native-web, ex.: `painel.<domínio>`). As telas de gestão são escritas uma vez e ganham layout para tela larga no navegador. Next.js continua só para o painel do SUPER_ADMIN (`apps/admin`) e as páginas públicas de agendamento por barbearia (`apps/web`, P-14).
 **Adiado:** site de vendas da plataforma (apresentação, planos). A página de assinatura (P-03: venda fora do app) precisa existir antes da fase de cobrança.
 **Consequência:** cookies de sessão no web exigem app e API no mesmo site (`painel.` e `api.` sob o mesmo domínio, P-15); em desenvolvimento, `localhost` em portas diferentes já é o mesmo site.

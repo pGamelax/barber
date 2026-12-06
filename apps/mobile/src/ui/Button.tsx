@@ -51,7 +51,7 @@ export function Button({ label, onPress, variant = "primary", loading, disabled,
 const styles = StyleSheet.create({
   base: {
     minHeight: 48,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     paddingHorizontal: space.xl,
     alignItems: "center",

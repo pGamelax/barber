@@ -1,9 +1,9 @@
-import { Link } from "expo-router";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
-import { Banner, Brand, Button, Card, Screen, Stack, Text } from "@/ui";
+import { goBack, useSignOut } from "@/features/session";
+import { Banner, Button, Card, Screen, ScreenHeader, Stack, Text } from "@/ui";
 
 export default function Account() {
   const { data: session } = authClient.useSession();
@@ -12,10 +12,7 @@ export default function Account() {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function signOut() {
-    qc.clear();
-    await authClient.signOut();
-  }
+  const signOut = useSignOut();
 
   async function deleteAccount() {
     setError(null);
@@ -37,20 +34,14 @@ export default function Account() {
 
   return (
     <Screen>
-      <Brand />
-      <Text variant="display">Minha conta</Text>
+      <ScreenHeader title="Minha conta" onBack={() => goBack()} />
       <Card>
         <Text variant="label">Nome</Text>
         <Text>{session?.user.name}</Text>
         <Text variant="label">E-mail</Text>
         <Text testID="account-email">{session?.user.email}</Text>
       </Card>
-      <Stack>
-        <Button testID="signout" variant="secondary" label="Sair" onPress={signOut} />
-        <Link href="/" asChild>
-          <Button variant="ghost" label="Voltar" />
-        </Link>
-      </Stack>
+      <Button testID="signout" variant="secondary" label="Sair" onPress={signOut} />
 
       <Card>
         <Text variant="title">Excluir conta</Text>
