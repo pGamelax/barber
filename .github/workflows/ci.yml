@@ -157,6 +157,11 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: http://localhost:3333
         run: pnpm build:web
+      - name: Build web do app do cliente
+        working-directory: apps/cliente
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:3333
+        run: pnpm build:web
       - name: Build do painel admin (export estático)
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3333
@@ -166,13 +171,14 @@ jobs:
         run: |
           cd apps/api
           DATABASE_URL=postgres://barber_app:app@localhost:5432/barber API_PUBLIC_URL=http://localhost:3333 \
-            BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-1234 TRUSTED_ORIGINS=http://localhost:8081,http://localhost:3000 \
+            BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-1234 TRUSTED_ORIGINS=http://localhost:8081,http://localhost:8082,http://localhost:3000 \
             REQUIRE_EMAIL_VERIFICATION=true LOG_LEVEL=warn nohup node --import tsx src/main.ts > /tmp/api.log 2>&1 &
           DATABASE_URL=postgres://barber_worker:worker@localhost:5432/barber nohup node --import tsx src/worker.ts > /tmp/worker.log 2>&1 &
           cd ../..
           nohup node scripts/serve-static.mjs apps/mobile/dist 8081 > /tmp/web.log 2>&1 &
+          nohup node scripts/serve-static.mjs apps/cliente/dist 8082 > /tmp/cliente.log 2>&1 &
           nohup node scripts/serve-static.mjs apps/admin/out 3000 > /tmp/admin.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS localhost:3333/ready && curl -fsS -o /dev/null localhost:8081 && curl -fsS -o /dev/null localhost:3000 && break; sleep 1; done
+          for i in $(seq 1 30); do curl -fsS localhost:3333/ready && curl -fsS -o /dev/null localhost:8081 && curl -fsS -o /dev/null localhost:8082 && curl -fsS -o /dev/null localhost:3000 && break; sleep 1; done
       - name: E2E no Chrome
         working-directory: apps/mobile
         env:
@@ -196,7 +202,7 @@ jobs:
             apps/admin/e2e/screenshots/
       - name: Logs em caso de falha
         if: failure()
-        run: cat /tmp/api.log /tmp/worker.log /tmp/web.log /tmp/admin.log || true
+        run: cat /tmp/api.log /tmp/worker.log /tmp/web.log /tmp/cliente.log /tmp/admin.log || true
 
   windows:
     # Os mesmos comandos do README no PowerShell, para pegar problemas de Windows (caminhos, CRLF).

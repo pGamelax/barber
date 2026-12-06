@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "Barber — Agendar",
+    "slug": "barber-cliente",
+    "scheme": "barbercliente",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "pro.clashdata.barber.cliente"
+    },
+    "android": {
+      "package": "pro.clashdata.barber.cliente",
+      "adaptiveIcon": {
+        "backgroundColor": "#15171C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "bundler": "metro",
+      "themeColor": "#15171C",
+      "backgroundColor": "#15171C"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "backgroundColor": "#15171C"
+  }
+}

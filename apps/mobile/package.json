@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@barber/shared": "workspace:*",
+    "@barber/ui": "workspace:*",
     "@better-auth/expo": "1.7.29",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo/metro-runtime": "~58.0.18",

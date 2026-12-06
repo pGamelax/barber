@@ -99,15 +99,24 @@ Os testes precisam de um PostgreSQL 16 acessível como superusuário (`TEST_SUPE
 cp apps/mobile/.env.example apps/mobile/.env      # EXPO_PUBLIC_API_URL=http://localhost:3333
 pnpm --filter @barber/mobile web                  # abre no navegador: http://localhost:8081
 pnpm --filter @barber/mobile start                # QR code para o app Expo Go / development build
+
+# App do cliente (agendar pelo link da barbearia, ADR-043)
+cp apps/cliente/.env.example apps/cliente/.env
+pnpm --filter @barber/cliente web                 # http://localhost:8082/b/<slug-da-barbearia>
 ```
 
-No `apps/api/.env`, `TRUSTED_ORIGINS` precisa incluir `http://localhost:8081` (navegador) e `barber://` (celular).
+No `apps/api/.env`, `TRUSTED_ORIGINS` precisa incluir `http://localhost:8081` (navegador) e `barber://` (celular); fora de produção, endereços da rede local (localhost, 192.168.x, Expo Go) já são aceitos.
+
+> **Depois de todo `git pull`:** `pnpm install` e `pnpm db:migrate` (com `MIGRATOR_DATABASE_URL`). Se a API responder "Banco de dados desatualizado", é isso que falta.
+>
+> Para testar o app do cliente, a barbearia precisa estar publicada: por enquanto, `update organizations set is_published = true where slug = '...'` (o botão de publicar vem na entrega 3).
 No celular físico, use em `EXPO_PUBLIC_API_URL` o IP da sua máquina na rede (ex.: `http://192.168.0.10:3333`).
 
 Teste ponta a ponta da versão web (Chrome real; API, worker e build web rodando):
 
 ```bash
 pnpm --filter @barber/mobile build:web && node scripts/serve-static.mjs apps/mobile/dist 8081 &
+pnpm --filter @barber/cliente build:web && node scripts/serve-static.mjs apps/cliente/dist 8082 &
 E2E_DB_URL=postgres://postgres:postgres@localhost:5432/barber pnpm --filter @barber/mobile exec tsx e2e/web-flow.mts
 ```
 
