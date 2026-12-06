@@ -1,0 +1,64 @@
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { colors, radius, space, type } from "./theme";
+import { Text } from "./Text";
+
+type Variant = "primary" | "secondary" | "ghost" | "danger";
+
+interface Props {
+  label: string;
+  onPress?: () => void;
+  variant?: Variant;
+  loading?: boolean;
+  disabled?: boolean;
+  testID?: string;
+}
+
+const palette: Record<Variant, { bg: string; fg: string; border: string }> = {
+  primary: { bg: colors.ink, fg: colors.surface, border: colors.ink },
+  secondary: { bg: colors.surface, fg: colors.ink, border: colors.line },
+  ghost: { bg: "transparent", fg: colors.brass, border: "transparent" },
+  danger: { bg: colors.danger, fg: colors.surface, border: colors.danger },
+};
+
+export function Button({ label, onPress, variant = "primary", loading, disabled, testID }: Props) {
+  const p = palette[variant];
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+        styles.base,
+        { backgroundColor: p.bg, borderColor: p.border },
+        variant === "ghost" && styles.ghost,
+        (pressed || hovered) && !inactive && styles.pressed,
+        inactive && styles.inactive,
+      ]}
+    >
+      <View style={styles.row}>
+        {loading ? <ActivityIndicator color={p.fg} size="small" /> : null}
+        <Text style={[type.label, styles.label, { color: p.fg }]}>{label}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: {
+    minHeight: 48,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    paddingHorizontal: space.xl,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ghost: { minHeight: 40, paddingHorizontal: space.sm },
+  row: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  label: { fontSize: 15 },
+  pressed: { opacity: 0.85 },
+  inactive: { opacity: 0.5 },
+});

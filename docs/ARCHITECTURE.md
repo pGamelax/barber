@@ -11,6 +11,7 @@ flowchart LR
   subgraph Clientes
     M[App mobile<br/>Expo / RN]
     W[Web pública<br/>Next.js]
+    MW[App no navegador<br/>Expo web: gestão]
     A[Painel admin<br/>Next.js]
   end
 
@@ -25,7 +26,7 @@ flowchart LR
   EXPO[Expo Push]
   MAIL[Provedor de e-mail]
 
-  M & W & A -- HTTPS /v1 --> API
+  M & MW & W & A -- HTTPS /v1 --> API
   M & W -- upload/download<br/>URL pré-assinada / CDN --> R2
   API --> PG
   API -- pré-assina URLs --> R2

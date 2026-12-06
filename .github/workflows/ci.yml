@@ -112,3 +112,66 @@ jobs:
       - name: Logs em caso de falha
         if: failure()
         run: docker logs api || true; docker logs worker || true
+
+  web-e2e:
+    # App (versão web) ponta a ponta num Chrome real: cadastro → e-mail → login → barbearia (ADR-034).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Banco
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+          BARBER_MIGRATOR_PASSWORD: migrator
+          BARBER_APP_PASSWORD: app
+          BARBER_WORKER_PASSWORD: worker
+        run: |
+          ./infra/postgres/init/01-roles.sh
+          MIGRATOR_DATABASE_URL=postgres://barber_migrator:migrator@localhost:5432/barber pnpm db:migrate
+      - name: Build web do app
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:3333
+        run: pnpm build:web
+      - name: Sobe API, worker e o site
+        run: |
+          cd apps/api
+          DATABASE_URL=postgres://barber_app:app@localhost:5432/barber API_PUBLIC_URL=http://localhost:3333 \
+            BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-1234 TRUSTED_ORIGINS=http://localhost:8081 \
+            REQUIRE_EMAIL_VERIFICATION=true LOG_LEVEL=warn nohup node --import tsx src/main.ts > /tmp/api.log 2>&1 &
+          DATABASE_URL=postgres://barber_worker:worker@localhost:5432/barber nohup node --import tsx src/worker.ts > /tmp/worker.log 2>&1 &
+          cd ../mobile && nohup node e2e/serve-dist.mjs dist 8081 > /tmp/web.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS localhost:3333/ready && curl -fsS -o /dev/null localhost:8081 && break; sleep 1; done
+      - name: E2E no Chrome
+        working-directory: apps/mobile
+        env:
+          E2E_DB_URL: postgres://postgres:postgres@localhost:5432/barber
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm exec tsx e2e/web-flow.mts
+      - name: Capturas de tela
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: apps/mobile/e2e/screenshots/
+      - name: Logs em caso de falha
+        if: failure()
+        run: cat /tmp/api.log /tmp/worker.log /tmp/web.log || true

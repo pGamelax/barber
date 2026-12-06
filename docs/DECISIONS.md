@@ -9,6 +9,12 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-034 — Gestão da barbearia no app Expo, também no navegador
+**Status:** Aprovada (2026-12-05)
+**Decisão:** o app Expo é o produto único para cliente, barbeiro, gerente e proprietário, publicado em iOS, Android **e web** (Expo Router + react-native-web, ex.: `painel.<domínio>`). As telas de gestão são escritas uma vez e ganham layout para tela larga no navegador. Next.js continua só para o painel do SUPER_ADMIN (`apps/admin`) e as páginas públicas de agendamento por barbearia (`apps/web`, P-14).
+**Adiado:** site de vendas da plataforma (apresentação, planos). A página de assinatura (P-03: venda fora do app) precisa existir antes da fase de cobrança.
+**Consequência:** cookies de sessão no web exigem app e API no mesmo site (`painel.` e `api.` sob o mesmo domínio, P-15); em desenvolvimento, `localhost` em portas diferentes já é o mesmo site.
+
 ### ADR-031 — E-mail: Resend por HTTP, via outbox, com idempotência
 **Status:** Aprovada (Fase 1, entrega 2)
 **Decisão:** a API nunca envia e-mail: grava `email.send` no outbox (inclusive nos callbacks do Better Auth). O worker entrega à fila `email` e chama `POST https://api.resend.com/emails` com `Idempotency-Key = outbox-<id do evento>`, para que retentativas não dupliquem mensagens. Sem SDK (uma chamada HTTP). 4xx = falha permanente (descarta e registra); 429/5xx = temporária (backoff exponencial, até 6 tentativas). Sem `RESEND_API_KEY`, o worker só registra o e-mail no log (proibido em produção).
