@@ -14,7 +14,8 @@ export default function More() {
   const signOut = useSignOut();
   const schedule = useSchedule(orgId);
   const me = schedule.data?.barbers.find((b) => b.isMe);
-  const go = (p: string) => router.push(`/barbearia/${orgId}/mais${p}` as never);
+  const go = (p: string) =>
+    router.push(`/barbearia/${orgId}/mais${p}` as never);
 
   return (
     <Screen width="wide">
@@ -24,25 +25,50 @@ export default function More() {
           Barbearia
         </Text>
         <View style={{ borderRadius: radius.lg, overflow: "hidden", gap: 1 }}>
+          {!barber ? (
+            <MenuRow
+              testID="go-page"
+              icon="store"
+              title="Página de agendamento"
+              hint={
+                org.data?.isPublished
+                  ? "No ar · compartilhar o link"
+                  : "Publicar e compartilhar o link"
+              }
+              onPress={() => go("/pagina")}
+            />
+          ) : null}
           <MenuRow
             testID="go-services"
             icon="scissors"
             title="Serviços"
-            hint={barber ? "Consultar preços e durações" : "Preço, duração e ordem de exibição"}
+            hint={
+              barber
+                ? "Consultar preços e durações"
+                : "Preço, duração e ordem de exibição"
+            }
             onPress={() => go("/servicos")}
           />
           <MenuRow
             testID="go-hours"
             icon="calendar"
             title="Horários"
-            hint={barber ? "Sua jornada, folgas e bloqueios" : "Funcionamento, jornadas, folgas e bloqueios"}
+            hint={
+              barber
+                ? "Sua jornada, folgas e bloqueios"
+                : "Funcionamento, jornadas, folgas e bloqueios"
+            }
             onPress={() => go("/horarios")}
           />
           <MenuRow
             testID="go-settings"
             icon="store"
             title="Dados e regras"
-            hint={owner ? "Contato, endereço, regras de agendamento e permissões" : "Consultar contato, endereço e regras"}
+            hint={
+              owner
+                ? "Contato, endereço, regras de agendamento e permissões"
+                : "Consultar contato, endereço e regras"
+            }
             onPress={() => go("/configuracoes")}
           />
         </View>
@@ -53,11 +79,35 @@ export default function More() {
         </Text>
         <View style={{ borderRadius: radius.lg, overflow: "hidden", gap: 1 }}>
           {me ? (
-            <MenuRow testID="go-my-photo" icon="user" title="Minha foto" hint="A foto que aparece na agenda e para os clientes" onPress={() => go("/perfil")} />
+            <MenuRow
+              testID="go-my-photo"
+              icon="user"
+              title="Minha foto"
+              hint="A foto que aparece na agenda e para os clientes"
+              onPress={() => go("/perfil")}
+            />
           ) : null}
-          <MenuRow testID="go-account" icon="user" title="Minha conta" hint="Nome, e-mail, senha e exclusão da conta" onPress={() => router.push("/conta")} />
-          <MenuRow testID="go-switch" icon="store" title="Trocar de barbearia" hint="Outra barbearia ou cadastrar uma nova" onPress={() => router.push("/barbearias")} />
-          <MenuRow testID="signout" icon="logout" title="Sair" danger onPress={() => void signOut()} />
+          <MenuRow
+            testID="go-account"
+            icon="user"
+            title="Minha conta"
+            hint="Nome, e-mail, senha e exclusão da conta"
+            onPress={() => router.push("/conta")}
+          />
+          <MenuRow
+            testID="go-switch"
+            icon="store"
+            title="Trocar de barbearia"
+            hint="Outra barbearia ou cadastrar uma nova"
+            onPress={() => router.push("/barbearias")}
+          />
+          <MenuRow
+            testID="signout"
+            icon="logout"
+            title="Sair"
+            danger
+            onPress={() => void signOut()}
+          />
         </View>
       </View>
     </Screen>

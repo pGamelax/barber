@@ -448,11 +448,27 @@ try {
   step("cancelar libera o horário; tocar num trecho livre agenda ali, com cliente que já veio");
   await page.screenshot({ path: `${SHOTS}16-agenda-desktop.png`, fullPage: true });
 
-  // Fase 3, entrega 2: o cliente agenda pelo link, em outro navegador (app do cliente).
+  // Fase 3, entrega 3: o dono publica a página e pega o link (ADR-048).
+  const agendaUrl = page.url();
+  await tab(page, "mais");
+  await (await byTestId(page, "go-page")).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="publication-status"]')?.textContent === "Fora do ar", null, { timeout: 10_000 });
+  await page.waitForFunction(() => document.querySelector('[data-testid="check-location"]')?.getAttribute("aria-label")?.endsWith("pendente"), null, { timeout: 5_000 });
+  await (await byTestId(page, "publish")).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="publication-status"]')?.textContent === "No ar", null, { timeout: 10_000 });
+  const shareLink = ((await (await byTestId(page, "share-link")).textContent()) ?? "").trim();
+  if (!shareLink.endsWith(`/s/${slug}`)) throw new Error(`link: ${shareLink}`);
+  await page.screenshot({ path: `${SHOTS}16b-pagina-publicada.png` });
+  const preview = await (await fetch(shareLink)).text();
+  if (!preview.includes('property="og:title"') || !preview.includes(`/b/${slug}`)) throw new Error("prévia do link sem Open Graph ou destino");
+  step("dono publica a página pelo app; o link tem prévia (Open Graph) e leva ao agendamento");
+  await page.goto(agendaUrl);
+
+  // Fase 3, entrega 2: o cliente agenda, em outro navegador (app do cliente).
   const db = new pg.Client({ connectionString: DB });
   await db.connect();
-  // Publicada e na Praça da Sé (a marcação pelo botão do dono é testada mais abaixo).
-  await db.query(`update organizations set is_published = true, latitude = -23.5505, longitude = -46.6333 where slug = $1`, [slug]);
+  // Na Praça da Sé (a marcação pelo botão do dono é testada mais abaixo).
+  await db.query(`update organizations set latitude = -23.5505, longitude = -46.6333 where slug = $1`, [slug]);
   await db.end();
   const buyer = { name: "Joana Cliente", email: `joana.${stamp}@teste.dev`, password: "senha-forte-789" };
   // Cliente a ~4 km (Paraíso), com a localização liberada no navegador.

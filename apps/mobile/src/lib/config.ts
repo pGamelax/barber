@@ -18,10 +18,21 @@ function devApiUrl(): string {
 }
 
 const fromEnv = process.env.EXPO_PUBLIC_API_URL;
-const envIsLocal = !fromEnv || /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(fromEnv);
+const envIsLocal =
+  !fromEnv || /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(fromEnv);
 
-export const API_URL = (__DEV__ && envIsLocal ? devApiUrl() : (fromEnv ?? "http://localhost:3333")).replace(/\/$/, "");
+export const API_URL = (
+  __DEV__ && envIsLocal ? devApiUrl() : (fromEnv ?? "http://localhost:3333")
+).replace(/\/$/, "");
 export const APP_SCHEME = "barber";
 
 /** Endereço da foto de um profissional (GET /v1/media/:id, ADR-046). */
-export const photoUrl = (id: string | null | undefined) => (id ? `${API_URL}/v1/media/${id}` : null);
+export const photoUrl = (id: string | null | undefined) =>
+  id ? `${API_URL}/v1/media/${id}` : null;
+
+/**
+ * Link que o dono compartilha (`/s/<slug>`, ADR-048): a API mostra a prévia para WhatsApp/redes e
+ * leva ao app do cliente. Em produção, EXPO_PUBLIC_SHARE_URL aponta para o domínio público.
+ */
+export const shareUrl = (slug: string) =>
+  `${(process.env.EXPO_PUBLIC_SHARE_URL ?? API_URL).replace(/\/$/, "")}/s/${slug}`;

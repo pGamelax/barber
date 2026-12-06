@@ -33,6 +33,8 @@ const envSchema = z.object({
   TRIAL_DAYS: z.coerce.number().int().positive().default(14),
   /** Endereço do app no navegador, usado nos links de convite (ex.: https://painel.seudominio.com). */
   APP_PUBLIC_URL: z.url().default("http://localhost:8081"),
+  /** Endereço do app do cliente na web; o link compartilhado (/s/:slug) leva para <CLIENT_PUBLIC_URL>/b/<slug>. */
+  CLIENT_PUBLIC_URL: z.url().default("http://localhost:8082"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   APPLE_CLIENT_ID: z.string().optional(),

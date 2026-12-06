@@ -5,12 +5,20 @@ import {
   createOrganizationInput,
   organizationDetailsOutput,
   organizationOutput,
+  publicationOutput,
+  setPublicationInput,
   updateOrganizationInput,
   type OrgRole,
 } from "@barber/shared";
 import type { AppDeps } from "../../app.js";
 import { requireActor, requireTenant, type Guards } from "../../auth/guards.js";
-import { createOrganization, getOrganization, updateOrganization } from "./service.js";
+import {
+  createOrganization,
+  getOrganization,
+  getPublication,
+  setPublication,
+  updateOrganization,
+} from "./service.js";
 
 type Org = Awaited<ReturnType<typeof getOrganization>>;
 
@@ -66,7 +74,10 @@ export function organizationsRoutes(deps: AppDeps, guards: Guards) {
       "/v1/organizations",
       {
         onRequest: guards.requireSession,
-        schema: { body: createOrganizationInput, response: { 201: organizationOutput } },
+        schema: {
+          body: createOrganizationInput,
+          response: { 201: organizationOutput },
+        },
       },
       async (request, reply) => {
         const actor = requireActor(request);
@@ -83,12 +94,18 @@ export function organizationsRoutes(deps: AppDeps, guards: Guards) {
       "/v1/orgs/:orgId",
       {
         onRequest: guards.requireOrgMember(),
-        schema: { params: z.object({ orgId: z.string() }), response: { 200: organizationDetailsOutput } },
+        schema: {
+          params: z.object({ orgId: z.string() }),
+          response: { 200: organizationDetailsOutput },
+        },
       },
       async (request) => {
         const actor = requireActor(request);
         const tenant = requireTenant(request);
-        const org = await getOrganization(deps.db, { orgId: tenant.orgId, userId: actor.userId });
+        const org = await getOrganization(deps.db, {
+          orgId: tenant.orgId,
+          userId: actor.userId,
+        });
         return toDetails(org, tenant.role);
       },
     );
@@ -107,9 +124,47 @@ export function organizationsRoutes(deps: AppDeps, guards: Guards) {
       async (request) => {
         const actor = requireActor(request);
         const tenant = requireTenant(request);
-        const org = await updateOrganization(deps.db, { orgId: tenant.orgId, userId: actor.userId, input: request.body });
+        const org = await updateOrganization(deps.db, {
+          orgId: tenant.orgId,
+          userId: actor.userId,
+          input: request.body,
+        });
         return toDetails(org, tenant.role);
       },
+    );
+
+    /** Página de agendamento: checklist (qualquer membro vê) e publicar/tirar do ar (só o dono). */
+    r.get(
+      "/v1/orgs/:orgId/publication",
+      {
+        onRequest: guards.requireOrgMember(),
+        schema: {
+          params: z.object({ orgId: z.string() }),
+          response: { 200: publicationOutput },
+        },
+      },
+      async (request) =>
+        getPublication(deps.db, {
+          orgId: requireTenant(request).orgId,
+          userId: requireActor(request).userId,
+        }),
+    );
+    r.put(
+      "/v1/orgs/:orgId/publication",
+      {
+        onRequest: guards.requireOrgMember(["owner"]),
+        schema: {
+          params: z.object({ orgId: z.string() }),
+          body: setPublicationInput,
+          response: { 200: publicationOutput },
+        },
+      },
+      async (request) =>
+        setPublication(deps.db, {
+          orgId: requireTenant(request).orgId,
+          userId: requireActor(request).userId,
+          published: request.body.published,
+        }),
     );
   };
 }

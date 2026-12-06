@@ -5,8 +5,23 @@ export const SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const RESERVED_SLUGS = new Set([
   "nearby",
   "perto",
-  "admin", "api", "app", "www", "cdn", "auth", "login", "cadastro", "barbearia", "barbearias",
-  "suporte", "ajuda", "termos", "privacidade", "static", "assets", "v1",
+  "admin",
+  "api",
+  "app",
+  "www",
+  "cdn",
+  "auth",
+  "login",
+  "cadastro",
+  "barbearia",
+  "barbearias",
+  "suporte",
+  "ajuda",
+  "termos",
+  "privacidade",
+  "static",
+  "assets",
+  "v1",
 ]);
 
 export const slugSchema = z
@@ -24,7 +39,10 @@ export const createOrganizationInput = z.object({
   timezone: z.string().default("America/Sao_Paulo"),
   phone: z
     .string()
-    .regex(/^\+[1-9]\d{7,14}$/, "telefone no formato internacional, ex.: +5511999999999")
+    .regex(
+      /^\+[1-9]\d{7,14}$/,
+      "telefone no formato internacional, ex.: +5511999999999",
+    )
     .optional(),
 });
 export type CreateOrganizationInput = z.infer<typeof createOrganizationInput>;
@@ -54,7 +72,10 @@ export const userContextOutput = z.object({
 
 /** Fusos do Brasil (P-22: lançamento só no Brasil). A API aceita qualquer fuso IANA válido. */
 export const BR_TIMEZONES = [
-  { value: "America/Sao_Paulo", label: "Brasília (SP, RJ, MG, Sul, GO, DF, BA…)" },
+  {
+    value: "America/Sao_Paulo",
+    label: "Brasília (SP, RJ, MG, Sul, GO, DF, BA…)",
+  },
   { value: "America/Manaus", label: "Amazonas (Manaus)" },
   { value: "America/Cuiaba", label: "Mato Grosso (Cuiabá)" },
   { value: "America/Campo_Grande", label: "Mato Grosso do Sul" },
@@ -70,8 +91,33 @@ export const BR_TIMEZONES = [
 ] as const;
 
 export const BR_STATES = [
-  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR",
-  "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+  "AC",
+  "AL",
+  "AP",
+  "AM",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MT",
+  "MS",
+  "MG",
+  "PA",
+  "PB",
+  "PR",
+  "PE",
+  "PI",
+  "RJ",
+  "RN",
+  "RS",
+  "RO",
+  "RR",
+  "SC",
+  "SP",
+  "SE",
+  "TO",
 ] as const;
 
 const optionalText = (max: number) =>
@@ -86,11 +132,19 @@ export const bookingRulesSchema = z.object({
   /** Passo da grade de horários oferecidos ao cliente. */
   bookingSlotIntervalMinutes: z.number().int().min(5).max(120).multipleOf(5),
   /** Antecedência mínima para o cliente agendar (0 = a qualquer momento). Até 7 dias. */
-  minBookingNoticeMinutes: z.number().int().min(0).max(7 * 24 * 60),
+  minBookingNoticeMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(7 * 24 * 60),
   /** Até quantos dias à frente o cliente pode agendar. */
   maxBookingDaysAhead: z.number().int().min(1).max(365),
   /** Até quanto tempo antes o cliente pode cancelar sozinho (0 = até a hora). Até 7 dias. */
-  cancellationWindowMinutes: z.number().int().min(0).max(7 * 24 * 60),
+  cancellationWindowMinutes: z
+    .number()
+    .int()
+    .min(0)
+    .max(7 * 24 * 60),
   autoConfirmAppointments: z.boolean(),
 });
 
@@ -107,7 +161,10 @@ export const organizationProfileSchema = z.object({
   description: optionalText(500),
   phone: z
     .string()
-    .regex(/^\+[1-9]\d{7,14}$/, "telefone no formato internacional, ex.: +5511999999999")
+    .regex(
+      /^\+[1-9]\d{7,14}$/,
+      "telefone no formato internacional, ex.: +5511999999999",
+    )
     .nullable(),
   email: z
     .email("e-mail inválido")
@@ -142,10 +199,15 @@ export const updateOrganizationInput = organizationProfileSchema
   .partial()
   .strict()
   .refine((v) => Object.keys(v).length > 0, "nada para alterar")
-  .refine((v) => (v.latitude === undefined) === (v.longitude === undefined) && (v.latitude === null) === (v.longitude === null), {
-    message: "envie latitude e longitude juntas",
-    path: ["latitude"],
-  });
+  .refine(
+    (v) =>
+      (v.latitude === undefined) === (v.longitude === undefined) &&
+      (v.latitude === null) === (v.longitude === null),
+    {
+      message: "envie latitude e longitude juntas",
+      path: ["latitude"],
+    },
+  );
 export type UpdateOrganizationInput = z.infer<typeof updateOrganizationInput>;
 
 export const organizationDetailsOutput = organizationOutput.extend({
@@ -167,7 +229,9 @@ export const organizationDetailsOutput = organizationOutput.extend({
   /** Função de quem está pedindo; o app usa para mostrar só leitura. */
   myRole: orgRoleSchema,
 });
-export type OrganizationDetailsOutput = z.infer<typeof organizationDetailsOutput>;
+export type OrganizationDetailsOutput = z.infer<
+  typeof organizationDetailsOutput
+>;
 
 /** Endereço encontrado pelo CEP (GET /v1/cep/:cep). Campos podem vir vazios em CEP geral de cidade. */
 export const cepLookupOutput = z.object({
@@ -179,6 +243,41 @@ export const cepLookupOutput = z.object({
 });
 
 /** Coordenadas aproximadas de um CEP (para o cliente que não liberou a localização). */
-export const cepLocationOutput = z.object({ cep: z.string(), city: z.string(), state: z.string(), latitude: z.number(), longitude: z.number() });
+export const cepLocationOutput = z.object({
+  cep: z.string(),
+  city: z.string(),
+  state: z.string(),
+  latitude: z.number(),
+  longitude: z.number(),
+});
 export type CepLocation = z.infer<typeof cepLocationOutput>;
 export type CepLookupOutput = z.infer<typeof cepLookupOutput>;
+
+/**
+ * Publicação da página de agendamento (Fase 3, entrega 3; ADR-048). Itens obrigatórios
+ * bloqueiam a publicação; "location" só avisa (sem ela a barbearia não aparece em "Perto de você").
+ */
+export const PUBLISH_CHECKS = [
+  "address",
+  "services",
+  "barbers",
+  "business_hours",
+  "location",
+] as const;
+export type PublishCheck = (typeof PUBLISH_CHECKS)[number];
+export const publicationOutput = z.object({
+  isPublished: z.boolean(),
+  slug: z.string(),
+  ready: z.boolean(),
+  checks: z.array(
+    z.object({
+      key: z.enum(PUBLISH_CHECKS),
+      ok: z.boolean(),
+      required: z.boolean(),
+    }),
+  ),
+});
+export type Publication = z.infer<typeof publicationOutput>;
+export const setPublicationInput = z
+  .object({ published: z.boolean() })
+  .strict();
