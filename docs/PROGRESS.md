@@ -34,7 +34,7 @@
 
 ### Fase 1 — entrega 1 (backend e banco)
 - [x] Monorepo pnpm (`apps/api`, `packages/shared`), TypeScript estrito, `.env.example`
-- [x] Compose de desenvolvimento (PostgreSQL com papéis, MinIO) e script idempotente de papéis
+- [x] Compose de desenvolvimento (PostgreSQL com papéis) e script idempotente de papéis
 - [x] Migrations: extensões; tabelas Better Auth, `platform_admins`, `organizations`, `organization_members`, `barbers`, `services`, `customers`, `appointments`, `subscriptions` (trial), `outbox_events`, `audit_logs`
 - [x] Papéis `barber_migrator` / `barber_app` (NOBYPASSRLS) / `barber_worker` / `barber_definer`; grants mínimos, sem DELETE em tabelas de negócio
 - [x] RLS habilitada e forçada em todas as tabelas de tenant; escopos `tenant`, `self`, `customer`, `public`, `admin`; falha fechada sem contexto

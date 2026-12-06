@@ -105,7 +105,7 @@ barber/
 │  └─ api-client/                        # cliente HTTP tipado da API, usado por mobile, admin e web
 ├─ infra/
 │  ├─ docker/
-│  │  ├─ compose.dev.yml                 # postgres, minio (somente local)
+│  │  ├─ compose.dev.yml                 # postgres (somente local)
 │  │  └─ compose.prod.yml                # VPS: caddy, api, worker, postgres, admin, web (ADR-029)
 │  ├─ postgres/init/                     # criação dos papéis de banco (migrator, app, worker)
 │  └─ backup/                            # imagem/scripts de dump lógico, criptografia, envio ao R2, teste de restauração
@@ -272,12 +272,12 @@ Estrutura, navegação por contexto e design system da revisão 1 mantidos. Muda
 
 | Ambiente | Composição |
 |---|---|
-| Local | `infra/docker/compose.dev.yml`: PostgreSQL, MinIO (emula R2). API e worker rodam no host com hot reload; sem RESEND_API_KEY o worker mostra os e-mails no log |
+| Local | `infra/docker/compose.dev.yml`: PostgreSQL (emulador do R2 em aberto, P-28). API e worker rodam no host com hot reload; sem RESEND_API_KEY o worker mostra os e-mails no log |
 | prod | VPS Hostinger (ADR-029): Docker Compose com imagens do GHCR, PostgreSQL sem porta pública, WAL-G → R2, monitoramento. Ambiente de homologação separado só quando houver orçamento |
 
 - **Docker:** um `Dockerfile` multi-stage para `apps/api` (imagem não-root, Node LTS, apenas dependências de produção); comandos `api`, `worker` e `migrate`. `infra/backup` tem imagem própria (pg_dump, age, cliente S3).
 - **Variáveis de ambiente** validadas com Zod na inicialização (processo não sobe com configuração inválida). Apps recebem apenas URL da API e URL da CDN.
-- **CI (GitHub Actions)** em PRs: install → lint → typecheck → testes unitários → serviços PostgreSQL/MinIO → migrations do zero → testes de integração (RLS, concorrência, webhooks, filas) → verificação de sincronia do Drizzle → build da imagem → varredura de segredos.
+- **CI (GitHub Actions)** em PRs: install → lint → typecheck → testes unitários → serviço PostgreSQL → migrations do zero → testes de integração (RLS, concorrência, webhooks, filas) → verificação de sincronia do Drizzle → build da imagem → varredura de segredos.
 - **CD:** imagem publicada no GHCR → job `migrate` → deploy de `api` e `worker` (dev automático na `main`; prod com aprovação manual).
 - Builds mobile via EAS (`development`, `preview`, `production`).
 
@@ -308,7 +308,7 @@ Estrutura, navegação por contexto e design system da revisão 1 mantidos. Muda
 | Nível | Ferramenta | Cobre |
 |---|---|---|
 | Unitário (API e shared) | Vitest | regras puras: disponibilidade, transições, matriz de permissões, cálculos de preço |
-| Integração (API) | Vitest + `app.inject` + PostgreSQL/MinIO reais | rotas, autenticação, autorização, isolamento entre organizações, webhooks, outbox, jobs |
+| Integração (API) | Vitest + `app.inject` + PostgreSQL real | rotas, autenticação, autorização, isolamento entre organizações, webhooks, outbox, jobs |
 | Banco | Vitest + `pg` conectando com o papel `barber_app` | RLS sem contexto (zero linhas), contexto de outra organização, papéis sem `BYPASSRLS`, constraints e triggers |
 | Concorrência | Vitest com N requisições/conexões paralelas | reservas simultâneas: exatamente 1 sucesso; idempotência de criação e de webhooks |
 | Mobile | Jest (`jest-expo`) + React Native Testing Library | hooks, formulários, componentes |

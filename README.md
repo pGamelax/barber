@@ -42,7 +42,7 @@ barber/
 │  ├─ shared/       # schemas Zod, enums, códigos de erro, regras puras
 │  └─ api-client/   # cliente HTTP tipado da API
 ├─ infra/
-│  ├─ docker/       # compose de desenvolvimento (PostgreSQL, MinIO) e de produção
+│  ├─ docker/       # compose de desenvolvimento (PostgreSQL) e de produção
 │  ├─ postgres/     # papéis de banco
 │  └─ backup/       # dump, criptografia, envio ao R2, teste de restauração
 └─ docs/
@@ -65,7 +65,7 @@ Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Pré-requisitos de desenvolvimento (a partir da Fase 1)
 
 - Node.js LTS (22.x) e pnpm
-- Docker Desktop (WSL2 no Windows) — PostgreSQL e MinIO locais
+- Docker Desktop (WSL2 no Windows) — PostgreSQL local
 - Conta Expo (EAS) para development builds (push não funciona no Expo Go)
 - Git e conta no GitHub
 - Conta Cloudflare (R2) a partir da Fase 2
@@ -74,7 +74,7 @@ Detalhes em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ```bash
 pnpm install
-docker compose -f infra/docker/compose.dev.yml up -d   # PostgreSQL (com papéis e banco) e MinIO
+docker compose -f infra/docker/compose.dev.yml up -d   # PostgreSQL (com papéis e banco)
 cp apps/api/.env.example apps/api/.env                  # preencha BETTER_AUTH_SECRET (openssl rand -base64 32)
 cp apps/api/.env.worker.example apps/api/.env.worker
 MIGRATOR_DATABASE_URL=postgres://barber_migrator:migrator@localhost:5432/barber pnpm db:migrate

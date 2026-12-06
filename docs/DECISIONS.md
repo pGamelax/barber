@@ -143,7 +143,6 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-24 | O proprietário cadastra a barbearia pelo app, iniciando em trial |
 | P-11 (trial) | 14 dias de trial; planos e limites ainda pendentes |
 | P-27 | Resend como provedor de e-mail transacional |
-| P-28 | MinIO no ambiente local/CI (sem Redis, ADR-028) |
 | P-10 | Nome e identidade provisórios, sem bloquear o desenvolvimento |
 | P-03 | Assinatura vendida fora do app (web); o app não tem tela de compra de plano |
 
@@ -151,6 +150,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
+| P-28 | Emulador do R2 em desenvolvimento/CI (**reaberta 2026-12-05**: o MinIO retirou as imagens Docker do Docker Hub e do Quay) | Decidir antes dos uploads da Fase 2. Candidatos: RustFS (compatível com S3, imagem Docker oficial) ou um bucket R2 de desenvolvimento separado (sem emulador, comportamento idêntico ao de produção; CI usaria o emulador). Nada no código depende disso hoje | 🟡 Fase 2 |
 | P-31 | Política de exclusão de conta (LGPD) | **Implementada como recomendação, aguarda confirmação:** login recente (15 min); bloqueada se o usuário for o único proprietário de uma barbearia; usuário anonimizado; credenciais, sessões e 2FA apagados; registros de cliente nas barbearias perdem nome/contato/notas, mas o histórico de agendamentos fica (sem dados pessoais); perfil profissional fica sem vínculo com a conta. Validar com jurídico antes do lançamento | 🟡 antes do lançamento |
 | P-29 | Metas de recuperação | RPO ≤ 5 min (WAL-G entrega ~1 min), RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |
 | P-15 | Domínios (testes: `clashdata.pro`, aprovado 2026-12-05) | Agora necessário para cookies e CORS: `api.<marca>`, `admin.<marca>`, `<marca>` (web pública), `cdn.<marca>` (R2). Em desenvolvimento, `localhost`. | 🟡 Fase 1 (admin) / Fase 3 |

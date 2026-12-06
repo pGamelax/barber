@@ -1,0 +1,8 @@
+# Scripts executados em Linux (containers, CI, VPS) precisam de fim de linha LF,
+# mesmo quando o repositório é clonado no Windows (core.autocrlf=true).
+* text=auto
+*.sh text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

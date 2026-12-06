@@ -38,7 +38,7 @@ As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escop
 - `git init`, repositório GitHub, proteção da `main`
 - pnpm workspaces, `tsconfig.base.json`, ESLint (com fronteiras de módulos), Prettier, `.gitignore`, `.env.example`
 - `packages/shared` e `packages/api-client` (estrutura)
-- `infra/docker/compose.dev.yml` (PostgreSQL, MinIO) [rev. 3] e scripts de papéis de banco
+- `infra/docker/compose.dev.yml` (PostgreSQL) [rev. 3] e scripts de papéis de banco
 
 ### 1.2 API — base
 - Fastify + TypeScript; `config/env.ts` com Zod; logger com redação; request-id; helmet, CORS, rate limit (memória) [rev. 3]; tratamento de erros padronizado; `/health` e `/ready`; OpenAPI (fora de produção)
@@ -58,7 +58,7 @@ As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escop
 
 ### 1.5 Filas e arquivos (infraestrutura)
 - Worker pg-boss [rev. 3], relay do outbox, fila `notifications` com envio de e-mail (verificação/redefinição)
-- Cliente R2 (MinIO local), fluxo de upload pré-assinado para avatar e logo, job de limpeza
+- Cliente R2 (emulador local conforme P-28), fluxo de upload pré-assinado para avatar e logo, job de limpeza
 
 ### 1.6 Mobile (Expo) — iOS, Android e web (ADR-034)
 - Expo + Expo Router + TypeScript estrito; build web verificado no CI; EAS `development`
@@ -71,7 +71,7 @@ As seções abaixo mantêm o detalhamento da revisão 2; onde a ordem ou o escop
 - Next.js + Tailwind; login via API; 2FA obrigatório; guard de SUPER_ADMIN; lista somente leitura de organizações
 
 ### 1.8 CI e backups (base)
-- CI: lint, typecheck, unitários, serviços PostgreSQL/MinIO, migrations do zero, integração, sincronia Drizzle, build de imagem, varredura de segredos e de vulnerabilidades
+- CI: lint, typecheck, unitários, serviço PostgreSQL, migrations do zero, integração, sincronia Drizzle, build de imagem, varredura de segredos e de vulnerabilidades
 - `infra/backup`: dump lógico criptografado → R2 (ambiente dev) e workflow de teste de restauração
 
 ### Critérios de aceitação
