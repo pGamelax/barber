@@ -91,6 +91,12 @@ export async function seedOrg(
      values ($1, $2, $3, 0, 'Corte', 30, 0, 5000)`,
     [appt.rows[0].id, orgId, serviceId],
   );
+  await su.query(`insert into booking_idempotency (organization_id, user_id, key, appointment_id) values ($1, $2, $3, $4)`, [
+    orgId,
+    ownerId,
+    `seed-key-${unique()}`,
+    appt.rows[0].id,
+  ]);
   return { orgId, ownerId, barberId, customerId, serviceId };
 }
 

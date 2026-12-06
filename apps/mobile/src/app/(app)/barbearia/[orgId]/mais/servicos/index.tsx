@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useOrganization } from "@/features/organizations";
 import { durationLabel, useReorderServices, useServices } from "@/features/services";
 import { goBack } from "@/features/session";
-import { Banner, Button, colors, Fab, fonts, Icon, radius, Screen, ScreenHeader, Segmented, space, TabBarInsetContext, Tag, Text, useIsWide } from "@/ui";
+import { Banner, Button, colors, Fab, fonts, Icon, radius, Screen, ScreenHeader, Segmented, space, TabBarInsetContext, Tag, Text, useIsWide, LoadError } from "@/ui";
 
 const nbsp = (s: string) => s.replace(/ /g, " ");
 
@@ -70,7 +70,7 @@ export default function ServicesList() {
           />
         ) : null}
 
-        {services.isError ? <Banner tone="error">Não foi possível carregar os serviços.</Banner> : null}
+        {services.isError ? <LoadError error={services.error} fallback="Não foi possível carregar os serviços." onRetry={() => void services.refetch()} /> : null}
         {reorder.isError ? <Banner tone="error">Não foi possível salvar a nova ordem.</Banner> : null}
         {services.isPending ? <Text>Carregando…</Text> : null}
 

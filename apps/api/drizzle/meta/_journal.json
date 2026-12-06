@@ -78,6 +78,20 @@
       "when": 1796566753511,
       "tag": "0010_appointment_services_security",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796582127714,
+      "tag": "0011_booking_idempotency",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796582128336,
+      "tag": "0012_customer_booking_security",
+      "breakpoints": true
     }
   ]
 }

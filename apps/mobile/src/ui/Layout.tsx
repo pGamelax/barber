@@ -89,3 +89,19 @@ const styles = StyleSheet.create({
   stripes: { flexDirection: "row", gap: 3 },
   stripe: { width: 4, height: 16, backgroundColor: colors.accent, borderRadius: 1, transform: [{ skewX: "-20deg" }] },
 });
+
+/**
+ * Falha ao carregar uma tela: mostra a mensagem da API (ex.: "Banco de dados desatualizado:
+ * rode pnpm db:migrate") e um botão para tentar de novo.
+ */
+export function LoadError({ error, fallback, onRetry }: { error: unknown; fallback: string; onRetry: () => void }) {
+  const msg = error instanceof Error && error.message && error.message !== "Erro interno" ? error.message : fallback;
+  return (
+    <View style={{ gap: space.sm }} testID="load-error">
+      <Banner tone="error">{msg}</Banner>
+      <Pressable role="button" onPress={onRetry} style={{ alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: space.lg, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong }}>
+        <Text style={{ color: colors.text, fontWeight: "700", fontSize: 14 }}>Tentar de novo</Text>
+      </Pressable>
+    </View>
+  );
+}

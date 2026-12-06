@@ -493,3 +493,23 @@ export const appointmentServices = pgTable(
     index("appointment_services_service_idx").on(t.serviceId),
   ],
 );
+
+/**
+ * Idempotência do agendamento pelo cliente (DATABASE §8.3): a mesma chave do mesmo usuário na
+ * mesma barbearia devolve o mesmo agendamento em vez de criar outro.
+ */
+export const bookingIdempotency = pgTable(
+  "booking_idempotency",
+  {
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    key: text("key").notNull(),
+    appointmentId: uuid("appointment_id").notNull(),
+    createdAt,
+  },
+  (t) => [
+    primaryKey({ name: "booking_idempotency_pkey", columns: [t.organizationId, t.userId, t.key] }),
+    foreignKey({ name: "booking_idempotency_appointment_fk", columns: [t.appointmentId, t.organizationId], foreignColumns: [appointments.id, appointments.organizationId] }),
+    check("booking_idempotency_key", sql`char_length(${t.key}) between 8 and 128`),
+  ],
+);
