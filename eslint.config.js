@@ -4,7 +4,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "**/drizzle/meta/**", "**/.expo/**"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "**/drizzle/meta/**", "**/.expo/**", "**/.next/**", "**/out/**", "**/next-env.d.ts"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

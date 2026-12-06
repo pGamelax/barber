@@ -151,27 +151,146 @@ jobs:
         env:
           EXPO_PUBLIC_API_URL: http://localhost:3333
         run: pnpm build:web
+      - name: Build do painel admin (export estático)
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3333
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: pnpm --filter @barber/admin build
       - name: Sobe API, worker e o site
         run: |
           cd apps/api
           DATABASE_URL=postgres://barber_app:app@localhost:5432/barber API_PUBLIC_URL=http://localhost:3333 \
-            BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-1234 TRUSTED_ORIGINS=http://localhost:8081 \
+            BETTER_AUTH_SECRET=ci-secret-ci-secret-ci-secret-ci-1234 TRUSTED_ORIGINS=http://localhost:8081,http://localhost:3000 \
             REQUIRE_EMAIL_VERIFICATION=true LOG_LEVEL=warn nohup node --import tsx src/main.ts > /tmp/api.log 2>&1 &
           DATABASE_URL=postgres://barber_worker:worker@localhost:5432/barber nohup node --import tsx src/worker.ts > /tmp/worker.log 2>&1 &
-          cd ../mobile && nohup node e2e/serve-dist.mjs dist 8081 > /tmp/web.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS localhost:3333/ready && curl -fsS -o /dev/null localhost:8081 && break; sleep 1; done
+          cd ../..
+          nohup node scripts/serve-static.mjs apps/mobile/dist 8081 > /tmp/web.log 2>&1 &
+          nohup node scripts/serve-static.mjs apps/admin/out 3000 > /tmp/admin.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS localhost:3333/ready && curl -fsS -o /dev/null localhost:8081 && curl -fsS -o /dev/null localhost:3000 && break; sleep 1; done
       - name: E2E no Chrome
         working-directory: apps/mobile
         env:
           E2E_DB_URL: postgres://postgres:postgres@localhost:5432/barber
           CHROME_PATH: /usr/bin/google-chrome
         run: pnpm exec tsx e2e/web-flow.mts
+      - name: E2E do painel admin (2FA com TOTP)
+        working-directory: apps/admin
+        env:
+          E2E_DB_URL: postgres://postgres:postgres@localhost:5432/barber
+          MIGRATOR_DATABASE_URL: postgres://barber_migrator:migrator@localhost:5432/barber
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm exec tsx e2e/admin-flow.mts
       - name: Capturas de tela
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-screenshots
-          path: apps/mobile/e2e/screenshots/
+          path: |
+            apps/mobile/e2e/screenshots/
+            apps/admin/e2e/screenshots/
       - name: Logs em caso de falha
         if: failure()
-        run: cat /tmp/api.log /tmp/worker.log /tmp/web.log || true
+        run: cat /tmp/api.log /tmp/worker.log /tmp/web.log /tmp/admin.log || true
+
+  windows:
+    # Os mesmos comandos do README no PowerShell, para pegar problemas de Windows (caminhos, CRLF).
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Simula o padrão do Git no Windows (autocrlf)
+        run: git config --global core.autocrlf true
+      - uses: actions/checkout@v4
+      - name: Fim de linha LF nos scripts (.gitattributes)
+        shell: bash
+        run: |
+          if grep -l $'\r' infra/postgres/init/*.sh apps/api/drizzle/*.sql; then echo "::error::arquivo com CRLF"; exit 1; fi
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: PostgreSQL pré-instalado no runner
+        run: |
+          $svc = Get-Service -Name "postgresql*"
+          Set-Service -InputObject $svc -Status Running -StartupType Automatic
+          & "$env:PGBIN\pg_isready" -h localhost -p 5432
+          & "$env:PGBIN\psql" -U postgres -h localhost -c "select version()"
+        env:
+          PGPASSWORD: root
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - name: Papéis, banco e db:migrate (caminho do README)
+        env:
+          TEST_SUPERUSER_URL: postgres://postgres:root@localhost:5432/postgres
+        run: |
+          pnpm --filter @barber/api exec tsx test/setup-roles.ts barber
+          $env:MIGRATOR_DATABASE_URL="postgres://barber_migrator:migrator@localhost:5432/barber"
+          $out = pnpm db:migrate | Out-String
+          Write-Output $out
+          if ($out -notmatch "migrations aplicadas") { throw "db:migrate não aplicou as migrations" }
+      - name: Testes
+        env:
+          TEST_SUPERUSER_URL: postgres://postgres:root@localhost:5432/postgres
+        run: pnpm test
+
+  backup:
+    # Backup criptografado → restauração num banco novo → mesmas linhas, RLS e donos; falhas detectadas.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPASSWORD: postgres
+      BARBER_MIGRATOR_PASSWORD: migrator
+      BARBER_APP_PASSWORD: app
+      BARBER_WORKER_PASSWORD: worker
+      BARBER_BACKUP_PASSWORD: backup
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Imagem do backup (pg_dump 16 + age + rclone)
+        # Ferramentas na mesma versão do servidor: o pg_dump mais novo do runner gera
+        # parâmetros que o PostgreSQL 16 não entende na restauração.
+        run: docker build -t barber-backup:ci infra/backup
+      - name: Banco com dados (testes da API populam o banco barber_test)
+        env:
+          TEST_SUPERUSER_URL: postgres://postgres:postgres@localhost:5432/postgres
+        run: |
+          PGUSER=postgres ./infra/postgres/init/01-roles.sh
+          pnpm --filter @barber/api test
+      - name: Backup e restauração (dentro da imagem de backup)
+        run: |
+          docker run --rm --network host --user root -v "$PWD:/repo" -w /repo \
+            -e PGHOST=localhost -e PGPASSWORD=postgres -e BARBER_BACKUP_PASSWORD=backup -e SOURCE_DB=barber_test \
+            -e BARBER_MIGRATOR_PASSWORD=migrator -e BARBER_APP_PASSWORD=app -e BARBER_WORKER_PASSWORD=worker \
+            --entrypoint bash barber-backup:ci infra/backup/test-backup.sh
+      - name: Imagem do backup gera um arquivo válido (como na VPS)
+        run: |
+          docker run --rm --entrypoint age-keygen -v /tmp:/out --user root barber-backup:ci -o /out/key.txt 2> /tmp/pub.txt
+          mkdir -p /tmp/out && chmod 777 /tmp/out
+          docker run --rm --network host -v /tmp/out:/backups \
+            -e PGHOST=localhost -e PGUSER=barber_backup -e PGPASSWORD=backup -e PGDATABASE=barber_test \
+            -e BACKUP_AGE_RECIPIENT="$(grep -o 'age1[a-z0-9]*' /tmp/pub.txt)" -e BACKUP_DEST=/backups \
+            barber-backup:ci
+          f="$(ls /tmp/out/*.dump.age)"
+          docker run --rm --user root -v /tmp:/tmp --entrypoint bash barber-backup:ci \
+            -c "age -d -i /tmp/key.txt '$f' | pg_restore --list > /dev/null"
+          echo "imagem ok: $(basename "$f")"

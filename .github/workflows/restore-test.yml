@@ -1,0 +1,81 @@
+name: Teste de restauração (R2)
+
+# Toda semana: baixa o backup mais recente do R2, descriptografa com a chave privada (segredo do
+# GitHub, nunca na VPS), restaura num PostgreSQL descartável e confere. Falha também se o backup
+# mais recente tiver mais de 26 h — sinal de que o backup diário parou (ADR-026).
+#
+# Segredos necessários (Settings → Secrets and variables → Actions):
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   token R2 só de LEITURA do bucket de backups
+#   R2_BACKUP_BUCKET                                         ex.: barber-backups
+#   BACKUP_AGE_IDENTITY                                      conteúdo da chave privada age (AGE-SECRET-KEY-...)
+
+on:
+  schedule:
+    - cron: "37 9 * * 1" # segunda-feira, 06:37 em Brasília
+  workflow_dispatch:
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPASSWORD: postgres
+      RCLONE_CONFIG_R2_TYPE: s3
+      RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+      RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      RCLONE_CONFIG_R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+      RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
+      BUCKET: ${{ secrets.R2_BACKUP_BUCKET }}
+    steps:
+      - name: Segredos configurados?
+        id: cfg
+        run: |
+          if [ -z "$BUCKET" ]; then
+            echo "::warning::Segredos do R2 ainda não configurados; teste de restauração ignorado."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.skip != 'true'
+      - name: Imagem de backup (pg_restore 16 + age + rclone, mesmas versões da VPS)
+        if: steps.cfg.outputs.skip != 'true'
+        run: docker build -t barber-backup infra/backup
+      - name: Backup recente (menos de 26 h)
+        if: steps.cfg.outputs.skip != 'true'
+        run: |
+          latest="$(docker run --rm --entrypoint rclone \
+            -e RCLONE_CONFIG_R2_TYPE -e RCLONE_CONFIG_R2_PROVIDER -e RCLONE_CONFIG_R2_ACCESS_KEY_ID \
+            -e RCLONE_CONFIG_R2_SECRET_ACCESS_KEY -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_R2_NO_CHECK_BUCKET \
+            barber-backup lsf "r2:$BUCKET/db" --include '*.dump.age' | sort | tail -n 1)"
+          [ -n "$latest" ] || { echo "::error::nenhum backup no bucket"; exit 1; }
+          ts="$(echo "$latest" | grep -oE '[0-9]{8}T[0-9]{6}Z')"
+          age_h=$(( ( $(date -u +%s) - $(date -u -d "${ts:0:4}-${ts:4:2}-${ts:6:2}T${ts:9:2}:${ts:11:2}:${ts:13:2}Z" +%s) ) / 3600 ))
+          echo "backup mais recente: $latest (${age_h} h atrás)"
+          [ "$age_h" -le 26 ] || { echo "::error::backup mais recente tem ${age_h} h: o backup diário parou"; exit 1; }
+      - name: Restaurar e conferir
+        if: steps.cfg.outputs.skip != 'true'
+        env:
+          BACKUP_AGE_IDENTITY: ${{ secrets.BACKUP_AGE_IDENTITY }}
+        run: |
+          umask 077 && printf '%s\n' "$BACKUP_AGE_IDENTITY" > "$RUNNER_TEMP/key.txt" && chmod 644 "$RUNNER_TEMP/key.txt"
+          docker run --rm --network host --user root -v "$PWD:/repo" -v "$RUNNER_TEMP:/secrets:ro" -w /repo \
+            -e PGHOST -e PGPASSWORD -e PGUSER=postgres \
+            -e RCLONE_CONFIG_R2_TYPE -e RCLONE_CONFIG_R2_PROVIDER -e RCLONE_CONFIG_R2_ACCESS_KEY_ID \
+            -e RCLONE_CONFIG_R2_SECRET_ACCESS_KEY -e RCLONE_CONFIG_R2_ENDPOINT -e RCLONE_CONFIG_R2_NO_CHECK_BUCKET \
+            --entrypoint bash barber-backup -c '
+              BARBER_DB=restored BARBER_MIGRATOR_PASSWORD=x BARBER_APP_PASSWORD=x BARBER_WORKER_PASSWORD=x \
+                ./infra/postgres/init/01-roles.sh > /dev/null
+              RESTORE_DB=restored BACKUP_AGE_IDENTITY_FILE=/secrets/key.txt BACKUP_SOURCE="r2:'"$BUCKET"'/db" \
+                ./infra/backup/restore.sh'
+          rm -f "$RUNNER_TEMP/key.txt"

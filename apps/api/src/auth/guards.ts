@@ -1,9 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { OrgRole } from "@barber/shared";
 import { withDbContext } from "../infra/db/context.js";
-import { organizationMembers, platformAdmins } from "../infra/db/schema/index.js";
+import { accounts, organizationMembers, platformAdmins } from "../infra/db/schema/index.js";
 import { AppError, errors } from "../shared/errors.js";
 import type { AppDeps } from "../app.js";
 import { ErrorCode } from "@barber/shared";
@@ -98,6 +98,21 @@ export function makeGuards(deps: AppDeps) {
     if (!admin) throw errors.notFound();
     if (!actor.twoFactorEnabled) {
       throw new AppError(ErrorCode.TWO_FACTOR_REQUIRED, 403, "Ative a verificação em duas etapas");
+    }
+    // O Better Auth só exige o código 2FA no login por e-mail/senha; login social (Google/Apple)
+    // cria sessão sem pedir o código. Conta de administrador, portanto, não pode ter login social
+    // vinculado: assim toda sessão dela passou pela senha + 2FA (ADR-035).
+    const social = await deps.db
+      .select({ provider: accounts.providerId })
+      .from(accounts)
+      .where(and(eq(accounts.userId, actor.userId), ne(accounts.providerId, "credential")))
+      .limit(1);
+    if (social.length > 0) {
+      throw new AppError(
+        ErrorCode.ADMIN_SOCIAL_LOGIN_NOT_ALLOWED,
+        403,
+        "Contas de administrador entram só com e-mail, senha e verificação em duas etapas. Desvincule o login social.",
+      );
     }
     if (Date.now() - actor.sessionCreatedAt.getTime() > ADMIN_MAX_SESSION_AGE_MS) {
       throw new AppError(ErrorCode.RECENT_LOGIN_REQUIRED, 403, "Entre novamente para continuar");

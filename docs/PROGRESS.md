@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-05
-**Fase atual:** FASE 1 — Fundação — **em andamento** (entregas 1, 2 e 3 de 4 concluídas).
+**Fase atual:** FASE 1 — Fundação — **em andamento** (4 entregas concluídas; aguardando aprovação para encerrar a fase).
 
 ## Histórico
 
@@ -10,12 +10,20 @@
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
+| 2026-12-05 | Fase 1, entrega 4: CI em Windows, painel admin com 2FA, backups criptografados com teste de restauração |
 | 2026-12-05 | Gestão da barbearia no app Expo, também no navegador; site de vendas adiado (ADR-034) |
 | 2026-12-05 | Fase 1, entrega 3: app Expo (iOS/Android/web), autenticação, seletor de contexto, cadastro de barbearia, conta |
 | 2026-12-05 | Fase 1, entrega 2: worker (pg-boss + outbox), e-mails via Resend, exclusão de conta, bootstrap de admin, ESLint, Dockerfile |
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 1 — entrega 4 (admin, backups, Windows)
+- [x] CI também em Windows (PowerShell, caminhos, fim de linha); testes criam papéis e banco em TypeScript, sem `psql`/`bash`
+- [x] Painel admin (`apps/admin`): Next.js 16 em export estático; entrar, código 2FA, ativação do 2FA com QR e códigos de recuperação, lista de barbearias
+- [x] ADR-035: SUPER_ADMIN sem login social (o 2FA do Better Auth só vale para login com senha)
+- [x] Backups (`infra/backup`): papel `barber_backup` (só leitura, ignora RLS), `backup.sh` (`pg_dump` → `age` → R2 ou pasta), `restore.sh` (checksum, banco vazio, transação única, conferência), imagem Docker
+- [x] Teste de backup no CI a cada PR (criptografia, mesmas linhas em todas as tabelas, RLS e donos restaurados, arquivo corrompido e chave errada recusados) e teste semanal a partir do R2 (com alerta se o backup tiver mais de 26 h)
 
 ### Fase 1 — entrega 3 (app Expo, celular e navegador)
 - [x] `apps/mobile`: Expo SDK 58, Expo Router (rotas protegidas com `Stack.Protected`), TypeScript estrito, versão web (ADR-034)
@@ -61,7 +69,6 @@
 ## Pendente
 
 Restante da Fase 1:
-- **Entrega 4 — admin e backup:** painel Next.js com 2FA; WAL-G + dump criptografado no R2 e teste de restauração.
 - Uploads no R2 (avatar/logo) passam para a Fase 2, junto do onboarding da barbearia que os usa.
 
 ## Testes realizados
@@ -109,11 +116,13 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 - Identificador do app (`pro.clashdata.barber`) e nome "Barber" são provisórios (P-10).
 - Tela de cadastro de barbearia carrega ~550 KB por causa do zod no navegador; otimizar na Fase 2.
 - Testado no navegador (Chrome); no celular, falta rodar num aparelho (Expo Go / development build).
+- PITR (WAL-G) e o agendamento diário do backup entram com a produção na VPS; o envio ao R2 ainda não foi testado com um bucket real.
+- Ambientes já existentes precisam rodar de novo `01-roles.sh` para ganhar o papel `barber_backup` (idempotente).
 - Envio real pelo Resend depende do domínio `clashdata.pro` verificado e da API key no `.env.worker` (testes usam um Resend simulado).
 - `subscriptions.plan_price_id` ainda sem FK: `plans`/`plan_prices` entram na fase de assinatura.
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da entrega 3; teste no celular com Expo Go / development build.
-2. Teste real de envio com `clashdata.pro`.
-3. Entrega 4: admin Next.js e backups.
+1. Revisão e merge do PR da entrega 4 e **aprovação para encerrar a Fase 1**.
+2. Configurar o R2 e a chave `age` (infra/backup/README.md) e o Resend com `clashdata.pro`.
+3. Fase 2 — gestão das barbearias (serviços, equipe, horários), mediante aprovação.

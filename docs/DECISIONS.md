@@ -9,6 +9,12 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-035 — Administrador da plataforma só entra com e-mail, senha e 2FA
+**Status:** Aprovada (Fase 1, entrega 4)
+**Contexto:** o plugin de 2FA do Better Auth exige o código apenas nos logins por e-mail/senha; o login social cria sessão sem pedir o código.
+**Decisão:** `requirePlatformAdmin` recusa (`403 ADMIN_SOCIAL_LOGIN_NOT_ALLOWED`) contas de SUPER_ADMIN que tenham qualquer login social vinculado. Com isso, toda sessão de administrador passou por senha + TOTP. Somado a: 2FA ativo, sessão com menos de 12 h, painel servido como arquivos estáticos sem segredo.
+**Limite conhecido:** sessões abertas *antes* de o 2FA ser ativado continuam válidas até expirarem pela regra de 12 h.
+
 ### ADR-034 — Gestão da barbearia no app Expo, também no navegador
 **Status:** Aprovada (2026-12-05)
 **Decisão:** o app Expo é o produto único para cliente, barbeiro, gerente e proprietário, publicado em iOS, Android **e web** (Expo Router + react-native-web, ex.: `painel.<domínio>`). As telas de gestão são escritas uma vez e ganham layout para tela larga no navegador. Next.js continua só para o painel do SUPER_ADMIN (`apps/admin`) e as páginas públicas de agendamento por barbearia (`apps/web`, P-14).
@@ -152,7 +158,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 |---|---|---|---|
 | P-28 | Emulador do R2 em desenvolvimento/CI (**reaberta 2026-12-05**: o MinIO retirou as imagens Docker do Docker Hub e do Quay) | Decidir antes dos uploads da Fase 2. Candidatos: RustFS (compatível com S3, imagem Docker oficial) ou um bucket R2 de desenvolvimento separado (sem emulador, comportamento idêntico ao de produção; CI usaria o emulador). Nada no código depende disso hoje | 🟡 Fase 2 |
 | P-31 | Política de exclusão de conta (LGPD) | **Implementada como recomendação, aguarda confirmação:** login recente (15 min); bloqueada se o usuário for o único proprietário de uma barbearia; usuário anonimizado; credenciais, sessões e 2FA apagados; registros de cliente nas barbearias perdem nome/contato/notas, mas o histórico de agendamentos fica (sem dados pessoais); perfil profissional fica sem vínculo com a conta. Validar com jurídico antes do lançamento | 🟡 antes do lançamento |
-| P-29 | Metas de recuperação | RPO ≤ 5 min (WAL-G entrega ~1 min), RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |
+| P-29 | Metas de recuperação (camadas 2 e 3 prontas: dump diário criptografado + teste semanal; PITR com WAL-G no lançamento) | RPO ≤ 5 min (WAL-G entrega ~1 min), RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |
 | P-15 | Domínios (testes: `clashdata.pro`, aprovado 2026-12-05) | Agora necessário para cookies e CORS: `api.<marca>`, `admin.<marca>`, `<marca>` (web pública), `cdn.<marca>` (R2). Em desenvolvimento, `localhost`. | 🟡 Fase 1 (admin) / Fase 3 |
 | P-30 | Conta Cloudflare | Necessária para R2 e domínio de CDN; recomendável gerenciar o DNS na Cloudflare. | 🟡 Fase 2 |
 
