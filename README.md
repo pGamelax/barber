@@ -107,7 +107,7 @@ No celular físico, use em `EXPO_PUBLIC_API_URL` o IP da sua máquina na rede (e
 Teste ponta a ponta da versão web (Chrome real; API, worker e build web rodando):
 
 ```bash
-pnpm --filter @barber/mobile build:web && node apps/mobile/e2e/serve-dist.mjs apps/mobile/dist 8081 &
+pnpm --filter @barber/mobile build:web && node scripts/serve-static.mjs apps/mobile/dist 8081 &
 E2E_DB_URL=postgres://postgres:postgres@localhost:5432/barber pnpm --filter @barber/mobile exec tsx e2e/web-flow.mts
 ```
 

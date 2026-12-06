@@ -220,6 +220,16 @@ describe("SUPER_ADMIN", () => {
     expect(Array.isArray(ok.json().organizations)).toBe(true);
   });
 
+  it("admin com login social vinculado (Google) → 403, mesmo com 2FA", async () => {
+    const u = await signUp();
+    await su.query(`insert into platform_admins (user_id) values ($1)`, [u.userId]);
+    await su.query(`update users set two_factor_enabled = true where id = $1`, [u.userId]);
+    await su.query(`insert into accounts (user_id, account_id, provider_id) values ($1, 'google-123', 'google')`, [u.userId]);
+    const res = await app.inject({ url: "/v1/admin/organizations", headers: { cookie: u.cookie } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe("ADMIN_SOCIAL_LOGIN_NOT_ALLOWED");
+  });
+
   it("sessão de admin com mais de 12 h → 403 RECENT_LOGIN_REQUIRED", async () => {
     const u = await signUp();
     await su.query(`insert into platform_admins (user_id) values ($1)`, [u.userId]);

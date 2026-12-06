@@ -9,6 +9,12 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-035 — Administrador da plataforma só entra com e-mail, senha e 2FA
+**Status:** Aprovada (Fase 1, entrega 4)
+**Contexto:** o plugin de 2FA do Better Auth exige o código apenas nos logins por e-mail/senha; o login social cria sessão sem pedir o código.
+**Decisão:** `requirePlatformAdmin` recusa (`403 ADMIN_SOCIAL_LOGIN_NOT_ALLOWED`) contas de SUPER_ADMIN que tenham qualquer login social vinculado. Com isso, toda sessão de administrador passou por senha + TOTP. Somado a: 2FA ativo, sessão com menos de 12 h, painel servido como arquivos estáticos sem segredo.
+**Limite conhecido:** sessões abertas *antes* de o 2FA ser ativado continuam válidas até expirarem pela regra de 12 h.
+
 ### ADR-034 — Gestão da barbearia no app Expo, também no navegador
 **Status:** Aprovada (2026-12-05)
 **Decisão:** o app Expo é o produto único para cliente, barbeiro, gerente e proprietário, publicado em iOS, Android **e web** (Expo Router + react-native-web, ex.: `painel.<domínio>`). As telas de gestão são escritas uma vez e ganham layout para tela larga no navegador. Next.js continua só para o painel do SUPER_ADMIN (`apps/admin`) e as páginas públicas de agendamento por barbearia (`apps/web`, P-14).

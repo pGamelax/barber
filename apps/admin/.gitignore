@@ -1,0 +1,7 @@
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+e2e/screenshots/
+.env
+.env.local
