@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import pg from "pg";
 import { chromium, type Page } from "playwright-core";
 
+const CLIENT = process.env.E2E_CLIENT_URL ?? "http://localhost:8082";
 const WEB = process.env.E2E_WEB_URL ?? "http://localhost:8081";
 const DB = process.env.E2E_DB_URL ?? "postgres://postgres@localhost/barber";
 const SHOTS = new URL("./screenshots/", import.meta.url).pathname;
@@ -421,6 +422,60 @@ try {
   if (!(await (await byTestId(page, `appt-Ana Souza-10:00`)).textContent())?.includes("Cancelado")) throw new Error("cancelado some da agenda");
   step("cancelar libera o horário; tocar num trecho livre agenda ali, com cliente que já veio");
   await page.screenshot({ path: `${SHOTS}16-agenda-desktop.png`, fullPage: true });
+
+  // Fase 3, entrega 2: o cliente agenda pelo link, em outro navegador (app do cliente).
+  const db = new pg.Client({ connectionString: DB });
+  await db.connect();
+  await db.query(`update organizations set is_published = true where slug = $1`, [slug]);
+  await db.end();
+  const buyer = { name: "Joana Cliente", email: `joana.${stamp}@teste.dev`, password: "senha-forte-789" };
+  const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
+  const page3 = await ctx3.newPage();
+  watchConsole(page3);
+  await page3.goto(`${CLIENT}/b/${slug}`);
+  if ((await (await byTestId(page3, "org-name")).textContent()) !== shopName) throw new Error("página pública sem o nome");
+  await (await byTestId(page3, "svc-Barba")).click();
+  await (await byTestId(page3, "barber-any")).click();
+  await (await byTestId(page3, `day-${wed}`)).click();
+  await (await byTestId(page3, "slot-11:00")).click();
+  await page3.screenshot({ path: `${SHOTS}18-cliente-agendar.png` });
+  await (await byTestId(page3, "continue")).click();
+  await (await byTestId(page3, "go-signup")).click();
+  await (await byTestId(page3, "name")).fill(buyer.name);
+  await (await byTestId(page3, "email")).fill(buyer.email);
+  await (await byTestId(page3, "password")).fill(buyer.password);
+  await (await byTestId(page3, "signup-submit")).click();
+  await byTestId(page3, "confirm-email");
+  await page3.goto(await emailLink(buyer.email));
+  await (await byTestId(page3, "email")).fill(buyer.email);
+  await (await byTestId(page3, "password")).fill(buyer.password);
+  await (await byTestId(page3, "signin-submit")).click();
+  if (!(await (await byTestId(page3, "confirm-when")).textContent())?.endsWith("11:00")) throw new Error("confirmação sem o horário escolhido");
+  step("cliente escolhe serviço, qualquer profissional e horário; cria a conta, confirma o e-mail e volta para a confirmação");
+  await (await byTestId(page3, "phone")).fill("11 95555-4444");
+  await (await byTestId(page3, "book")).click();
+  // A barbearia desligou a confirmação automática lá em cima (Dados e regras): fica aguardando.
+  if ((await (await byTestId(page3, "done-title")).textContent()) !== "Pedido enviado") throw new Error("agendamento do cliente");
+  await page3.screenshot({ path: `${SHOTS}19-cliente-pronto.png` });
+  await (await byTestId(page3, "go-mine")).click();
+  if ((await (await byTestId(page3, "mine-status-11:00")).textContent()) !== "Aguardando confirmação") throw new Error("meus horários");
+  step("cliente agenda e vê em 'Meus horários' (aguardando a barbearia)");
+
+  await page.reload();
+  await (await byTestId(page, `appt-${buyer.name}-11:00`)).click();
+  await (await byTestId(page, "status-confirmed")).click();
+  await byTestId(page, `appt-${buyer.name}-11:00`);
+  await page3.reload();
+  await page3.waitForFunction(() => document.querySelector('[data-testid="mine-status-11:00"]')?.textContent === "Confirmado", null, { timeout: 10_000 });
+  step("o pedido aparece na agenda da barbearia; o dono confirma e o cliente vê 'Confirmado'");
+
+  const mineCard = await byTestId(page3, "mine-11:00");
+  await mineCard.getByRole("button", { name: "Cancelar horário" }).click();
+  await mineCard.getByRole("button", { name: "Sim, cancelar" }).click();
+  await page3.waitForFunction(() => document.querySelector('[data-testid="mine-status-11:00"]')?.textContent === "Cancelado", null, { timeout: 10_000 });
+  await page3.screenshot({ path: `${SHOTS}20-cliente-meus-horarios.png`, fullPage: true });
+  step("cliente cancela pelo app dentro do prazo");
+  await ctx3.close();
 
   await page.goto(WEB);
   if ((await (await byTestId(page, "org-title")).textContent()) !== shopName) throw new Error("início não voltou para a última barbearia");

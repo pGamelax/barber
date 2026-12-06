@@ -17,8 +17,17 @@ import { isDevLanOrigin } from "./dev-origins.js";
 export function trustedOriginsFor(env: Pick<Env, "NODE_ENV" | "TRUSTED_ORIGINS">) {
   if (env.NODE_ENV === "production") return env.TRUSTED_ORIGINS;
   return (request?: Request) => {
-    const origin = request?.headers.get("origin") ?? request?.headers.get("expo-origin");
-    return isDevLanOrigin(origin) ? [...env.TRUSTED_ORIGINS, origin] : env.TRUSTED_ORIGINS;
+    // Origem da chamada (navegador/Expo Go) e o destino de volta dos links de e-mail
+    // (callbackURL): a confirmação de e-mail é uma navegação, sem cabeçalho Origin.
+    const candidates = [request?.headers.get("origin"), request?.headers.get("expo-origin")];
+    try {
+      const cb = request ? new URL(request.url).searchParams.get("callbackURL") : null;
+      if (cb) candidates.push(new URL(cb).origin);
+    } catch {
+      /* URL inválida: ignora */
+    }
+    const extra = [...new Set(candidates.filter(isDevLanOrigin))];
+    return [...env.TRUSTED_ORIGINS, ...extra];
   };
 }
 
