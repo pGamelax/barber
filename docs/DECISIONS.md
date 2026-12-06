@@ -9,6 +9,13 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-049 — E-mails de agendamento para o cliente e QR code do link
+**Status:** Aprovada (2026-12-06, Fase 3, entrega 3b)
+**Quando:** pedido recebido (barbearia confirma na mão), horário confirmado (automático, quando a equipe confirma um pedido ou quando a equipe marca para um cliente com conta), cancelado pela barbearia (com o motivo, se houver) e cancelado pelo próprio cliente. Concluir e falta não geram e-mail; horário que já passou também não.
+**Para quem:** só clientes com conta, para o e-mail da conta (confirmado no cadastro). Cliente cadastrado só pela equipe, mesmo com e-mail digitado, não recebe: endereço não confirmado e sem aceite da pessoa. A barbearia não recebe e-mail por agendamento (a agenda já mostra; notificações da equipe entram com push na Fase 4/6).
+**Como:** `notifyCustomer()` grava o evento no outbox **na mesma transação** da mudança (some se ela falhar); o worker envia pela fila `email` com a chave de idempotência do evento (sem duplicar em retentativas). O payload é um instantâneo (data por extenso no fuso da barbearia, serviços, total, endereço, prazo de cancelamento); os links (Meus horários, marcar outro horário) são montados no worker com `CLIENT_PUBLIC_URL`. HTML escapado e versão em texto. Lembretes antes do horário ficam na Fase 4.
+**QR code:** gerado no app de gestão a partir do link `/s/<slug>` (correção de erro M, margem de 4 módulos, preto no branco), com cartaz para imprimir na web. Dependência nova: `qrcode-generator` 2.0.4 (MIT, sem dependências, ~20 KB), escolhida por gerar a matriz sem módulo nativo; o desenho usa `react-native-svg`, que já existe.
+
 ### ADR-048 — Publicar a página de agendamento e link compartilhado com prévia
 **Status:** Aprovada (2026-12-06, Fase 3, entrega 3a)
 **Publicar:** `GET/PUT /v1/orgs/:orgId/publication`. Qualquer membro vê o checklist; só o proprietário publica ou tira do ar. Publicar exige endereço (rua e cidade), ao menos um serviço ativo, um profissional ativo que aceite agendamento online e faça um serviço ativo, e horário de funcionamento; senão `409 PUBLISH_NOT_READY` com `details.missing`. Localização no mapa só avisa (sem ela a barbearia não aparece em "Perto de você", ADR-047). Tirar do ar nunca é bloqueado e não cancela horários marcados. Ambos ficam na auditoria.

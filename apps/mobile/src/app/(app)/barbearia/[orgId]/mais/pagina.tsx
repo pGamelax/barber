@@ -7,6 +7,7 @@ import {
   usePublication,
   useSetPublication,
 } from "@/features/organizations";
+import { QrCode, qrSvg } from "@/features/QrCode";
 import { goBack } from "@/features/session";
 import { shareUrl } from "@/lib/config";
 import {
@@ -110,6 +111,24 @@ export default function BookingPage() {
     }
   }
 
+  /** Cartaz para imprimir e deixar no balcão (web). */
+  function printPoster() {
+    const name = (org.data?.name ?? "").replace(
+      /[&<>"']/g,
+      (c) => `&#${c.charCodeAt(0)};`,
+    );
+    const w = window.open("", "_blank");
+    if (!w)
+      return setMsg({
+        tone: "error",
+        text: "O navegador bloqueou a janela. Permita pop-ups para imprimir.",
+      });
+    w.document.write(
+      `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${name} · QR code</title><style>body{font-family:system-ui,sans-serif;text-align:center;padding:48px;color:#15171c}h1{font-size:32px;margin:0 0 8px}p{font-size:20px;margin:0 0 32px}small{display:block;margin-top:24px;font-size:14px;color:#5c5850}</style></head><body><h1>${name}</h1><p>Aponte a câmera e agende seu horário</p>${qrSvg(link, 420)}<small>${link}</small><script>window.onload=()=>window.print()</script></body></html>`,
+    );
+    w.document.close();
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
@@ -131,7 +150,11 @@ export default function BookingPage() {
         backLabel="Voltar para Mais"
       />
       {pub.isError ? (
-        <LoadError error={pub.error} fallback="Não foi possível carregar a página de agendamento." onRetry={() => void pub.refetch()} />
+        <LoadError
+          error={pub.error}
+          fallback="Não foi possível carregar a página de agendamento."
+          onRetry={() => void pub.refetch()}
+        />
       ) : null}
       {pub.isPending ? <Text>Carregando…</Text> : null}
       {p ? (
@@ -183,6 +206,19 @@ export default function BookingPage() {
               </Text>
               <View
                 style={{
+                  alignItems: "center",
+                  gap: space.sm,
+                  paddingVertical: space.sm,
+                }}
+              >
+                <QrCode value={link} size={200} testID="qr-code" />
+                <Text variant="small" style={{ textAlign: "center" }}>
+                  Para o balcão ou o espelho: o cliente aponta a câmera e
+                  agenda.
+                </Text>
+              </View>
+              <View
+                style={{
                   flexDirection: "row",
                   gap: space.sm,
                   flexWrap: "wrap",
@@ -199,6 +235,14 @@ export default function BookingPage() {
                     variant="secondary"
                     label="Copiar link"
                     onPress={() => void copy()}
+                  />
+                ) : null}
+                {Platform.OS === "web" ? (
+                  <Button
+                    testID="print-qr"
+                    variant="secondary"
+                    label="Imprimir QR code"
+                    onPress={printPoster}
                   />
                 ) : null}
               </View>

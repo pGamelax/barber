@@ -7,7 +7,10 @@ import { ResendMailSender } from "./infra/mail/resend.js";
 import type { MailSender } from "./infra/mail/types.js";
 import { startOutboxRelay } from "./infra/queue/outbox-relay.js";
 import { PGBOSS_SCHEMA, QUEUES } from "./infra/queue/queues.js";
-import { makeEmailHandler, type EmailJobData } from "./modules/notifications/email-job.js";
+import {
+  makeEmailHandler,
+  type EmailJobData,
+} from "./modules/notifications/email-job.js";
 import { runMaintenance } from "./modules/notifications/maintenance-job.js";
 
 /**
@@ -19,8 +22,11 @@ const log = pino({ level: env.LOG_LEVEL, base: { process: "worker" } });
 const pool = createPool(env.DATABASE_URL, env.DATABASE_POOL_MAX);
 
 const sender: MailSender =
-  env.RESEND_API_KEY && env.EMAIL_FROM ? new ResendMailSender(env.RESEND_API_KEY, env.EMAIL_FROM) : new LogMailSender(log);
-if (sender instanceof LogMailSender) log.warn("RESEND_API_KEY ausente: e-mails só no log (modo desenvolvimento)");
+  env.RESEND_API_KEY && env.EMAIL_FROM
+    ? new ResendMailSender(env.RESEND_API_KEY, env.EMAIL_FROM)
+    : new LogMailSender(log);
+if (sender instanceof LogMailSender)
+  log.warn("RESEND_API_KEY ausente: e-mails só no log (modo desenvolvimento)");
 
 // O schema e as filas são criados pelo migrator; o worker não tem permissão de DDL.
 const boss = new PgBoss({
@@ -37,7 +43,9 @@ try {
   await boss.start();
 } catch (err) {
   if (err instanceof Error && /not installed/i.test(err.message)) {
-    log.fatal("Fila não instalada no banco. Rode as migrations antes: MIGRATOR_DATABASE_URL=... pnpm db:migrate");
+    log.fatal(
+      "Fila não instalada no banco. Rode as migrations antes: MIGRATOR_DATABASE_URL=... pnpm db:migrate",
+    );
     process.exit(1);
   }
   throw err;
@@ -46,12 +54,22 @@ try {
 await boss.work<EmailJobData>(
   QUEUES.email.name,
   { batchSize: 10, pollingIntervalSeconds: 1 },
-  makeEmailHandler({ sender, appName: env.APP_NAME, log }),
+  makeEmailHandler({
+    sender,
+    appName: env.APP_NAME,
+    links: { clientUrl: env.CLIENT_PUBLIC_URL },
+    log,
+  }),
 );
 await boss.work(QUEUES.maintenance.name, async () => {
   await runMaintenance(pool, log);
 });
-await boss.schedule(QUEUES.maintenance.name, "17 4 * * *", {}, { tz: env.TZ_MAINTENANCE });
+await boss.schedule(
+  QUEUES.maintenance.name,
+  "17 4 * * *",
+  {},
+  { tz: env.TZ_MAINTENANCE },
+);
 
 const relay = startOutboxRelay(pool, boss, log);
 log.info("worker iniciado");

@@ -458,7 +458,8 @@ try {
   await page.waitForFunction(() => document.querySelector('[data-testid="publication-status"]')?.textContent === "No ar", null, { timeout: 10_000 });
   const shareLink = ((await (await byTestId(page, "share-link")).textContent()) ?? "").trim();
   if (!shareLink.endsWith(`/s/${slug}`)) throw new Error(`link: ${shareLink}`);
-  await page.screenshot({ path: `${SHOTS}16b-pagina-publicada.png` });
+  await byTestId(page, "qr-code");
+  await page.screenshot({ path: `${SHOTS}16b-pagina-publicada.png`, fullPage: true });
   const preview = await (await fetch(shareLink)).text();
   if (!preview.includes('property="og:title"') || !preview.includes(`/b/${slug}`)) throw new Error("prévia do link sem Open Graph ou destino");
   step("dono publica a página pelo app; o link tem prévia (Open Graph) e leva ao agendamento");
@@ -535,6 +536,15 @@ try {
   await page3.waitForFunction(() => document.querySelector('[data-testid="mine-status-11:00"]')?.textContent === "Cancelado", null, { timeout: 10_000 });
   await page3.screenshot({ path: `${SHOTS}20-cliente-meus-horarios.png`, fullPage: true });
   step("cliente cancela pelo app dentro do prazo");
+  {
+    const db2 = new pg.Client({ connectionString: DB });
+    await db2.connect();
+    const { rows } = await db2.query(`select payload->>'template' as t from outbox_events where payload->>'to' = $1 and payload->>'template' like 'appointment_%' order by id`, [buyer.email]);
+    await db2.end();
+    const got = rows.map((r) => r.t).join(",");
+    if (got !== "appointment_received,appointment_confirmed,appointment_cancelled") throw new Error(`e-mails do agendamento: ${got}`);
+    step("cliente recebe e-mails: pedido recebido, confirmado e cancelado");
+  }
   await ctx3.close();
 
   // Dono marca a localização estando na barbearia (GPS do aparelho).

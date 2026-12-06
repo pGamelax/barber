@@ -12,6 +12,7 @@
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | Fase 3, entrega 3b: e-mails ao cliente (pedido recebido, confirmado, cancelado) e QR code do link para imprimir (ADR-049) |
 | 2026-12-06 | Fase 3, entrega 3a: publicar a página pelo app (checklist do que falta) e link compartilhado com prévia no WhatsApp (ADR-048) |
 | 2026-12-06 | App do cliente com abas: barbearias perto de você com seletor de raio em km, sem precisar do link; dono marca a localização pelo GPS (ADR-047) |
 | 2026-12-06 | Foto dos profissionais e campos acima do teclado no celular (ADR-046) |
