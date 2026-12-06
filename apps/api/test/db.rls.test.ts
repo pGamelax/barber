@@ -23,6 +23,7 @@ const TENANT_TABLES = [
   "availability_exceptions",
   "appointment_services",
   "booking_idempotency",
+  "media_files",
 ];
 
 let su: pg.Pool;

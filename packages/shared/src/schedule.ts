@@ -81,6 +81,7 @@ export type CreateTimeOffInput = z.input<typeof createTimeOffInput>;
 export const scheduleBarberOutput = z.object({
   id: z.uuid(),
   displayName: z.string(),
+  photoId: z.uuid().nullable(),
   isActive: z.boolean(),
   isMe: z.boolean(),
   followsBusinessHours: z.boolean(),

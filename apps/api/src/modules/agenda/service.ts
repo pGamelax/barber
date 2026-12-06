@@ -215,7 +215,7 @@ export async function getAgenda(
       const mine = await myBarberId(tx, ctx);
       // Barbeiro vê só a própria agenda (dados de clientes de outros ficam de fora, P-21).
       const list = await tx
-        .select({ id: barbers.id, displayName: barbers.displayName })
+        .select({ id: barbers.id, displayName: barbers.displayName, photoId: barbers.photoMediaId })
         .from(barbers)
         .where(
           and(
@@ -303,6 +303,7 @@ export async function getAgenda(
           return {
             id: b.id,
             displayName: b.displayName,
+            photoId: b.photoId,
             isMe: b.id === mine,
             working: working.map(clock),
             free: free.map(clock),

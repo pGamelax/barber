@@ -7,3 +7,4 @@ export { ChoiceChips, MultiChips, Section, SelectField, ToggleRow } from "./Form
 export { Avatar, Fab, Icon, IconButton, initials, MenuRow, ScreenHeader, Segmented, Tag, type IconName } from "./Kit";
 export { LoadError, TabBarInsetContext } from "./Layout";
 export { fonts } from "./theme";
+export { KeyboardRoot, KeyboardScroll } from "./KeyboardScroll";

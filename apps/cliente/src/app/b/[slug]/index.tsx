@@ -13,8 +13,10 @@ import {
   weekdayShort,
 } from "@/features/booking";
 import { authClient } from "@/lib/auth-client";
+import { photoUrl } from "@/lib/config";
 import { phoneToDisplay } from "@/lib/format";
 import {
+  Avatar,
   Banner,
   Button,
   colors,
@@ -204,6 +206,7 @@ export default function BookingPage() {
                   key={b.id}
                   testID={`barber-${b.displayName}`}
                   label={b.displayName}
+                  photo={photoUrl(b.photoId)}
                   on={barberId === b.id}
                   onPress={() => setBarber(b.id)}
                 />
@@ -335,11 +338,14 @@ function Chip({
   on,
   onPress,
   testID,
+  photo,
 }: {
   label: string;
   on: boolean;
   onPress: () => void;
   testID?: string;
+  /** Profissional: foto (ou iniciais) ao lado do nome. */
+  photo?: string | null;
 }) {
   return (
     <Pressable
@@ -347,8 +353,9 @@ function Chip({
       role="radio"
       aria-checked={on}
       onPress={onPress}
-      style={[styles.chip, on && styles.chipOn]}
+      style={[styles.chip, on && styles.chipOn, photo !== undefined && styles.chipPerson]}
     >
+      {photo !== undefined ? <Avatar name={label} size={32} uri={photo} tone={on ? "muted" : "cream"} /> : null}
       <Text
         style={{
           fontWeight: "600",
@@ -416,6 +423,7 @@ const styles = StyleSheet.create({
     borderColor: colors.lineStrong,
     justifyContent: "center",
   },
+  chipPerson: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 4, minHeight: 44 },
   chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   day: {
     width: 52,

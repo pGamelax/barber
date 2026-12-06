@@ -9,6 +9,14 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-046 — Fotos de profissionais no banco (até o R2) e teclado no celular
+**Status:** Aprovada (2026-12-06, pedido do responsável pelo produto; armazenamento provisório até configurar o R2)
+**Foto:** o app escolhe da galeria, recorta quadrada e reduz para 512 px em JPEG (~5–60 KB) antes de enviar. A API confere o conteúdo real (assinatura JPEG/PNG/WebP, não a extensão) e o limite de 400 KB, e guarda em `media_files` (bytea, RLS por barbearia, FK composta a partir de `barbers.photo_media_id`). Trocar apaga a anterior. Quem troca: quem pode editar o perfil (dono; gerente conforme ADR-039) ou o próprio profissional.
+**Exibição:** `GET /v1/media/:id`, público por id aleatório (muda a cada foto), via `app.media_get()` que devolve só tipo e bytes; `Cache-Control: immutable`, `nosniff`, CSP `default-src 'none'` e `Cross-Origin-Resource-Policy: cross-origin` (os apps ficam em outro endereço).
+**Por que no banco agora:** o R2 ainda não está configurado (P-28/P-30). Imagens pequenas e poucas cabem no Postgres, entram no backup e não exigem outra peça. Quando o R2 estiver pronto, `media_files` vira só índice e os bytes migram (o endereço `/v1/media/:id` continua).
+**Teclado:** `react-native-keyboard-controller` (incluído no Expo Go) com `react-native-reanimated`: no celular a tela rola para o campo focado ficar acima do teclado; na web o navegador já faz isso, então a versão web (`KeyboardScroll.tsx`) não carrega a biblioteca.
+**Dependências novas:** `expo-image-picker`, `expo-image-manipulator` (gestão); `react-native-keyboard-controller`, `react-native-reanimated`, `react-native-worklets` (os dois apps), nas versões do SDK 58.
+
 ### ADR-045 — Agendamento pelo cliente: leituras públicas, gravação no escopo da barbearia
 **Status:** Aprovada (2026-12-06, dentro da Fase 3 aprovada)
 **Leitura pública** (`/v1/public/orgs/:slug`, escopo `public`): só barbearias publicadas com assinatura válida (RLS `public_read` + `app.published_org_ids()`). Profissionais aparecem se aceitam agendamento online e fazem ao menos um serviço ativo. A ocupação vem de `app.public_busy()` (SECURITY DEFINER): **só intervalos** (profissional, início, fim), sem cliente, serviço, valor ou motivo, e nada de barbearia não publicada.

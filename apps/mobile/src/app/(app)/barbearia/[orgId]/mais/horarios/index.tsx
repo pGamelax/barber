@@ -1,5 +1,6 @@
 import { BR_TIMEZONES, type WeekRange } from "@barber/shared";
 import { router, useLocalSearchParams } from "expo-router";
+import { photoUrl } from "@/lib/config";
 import { useContext, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { isoToBr, summarizeWeek, useDeleteTimeOff, useSchedule, useSetBusinessHours, useTimeOff } from "@/features/schedule";
@@ -100,7 +101,7 @@ export default function Hours() {
                   onPress={() => router.push(`/barbearia/${orgId}/mais/horarios/profissional/${b.id}` as never)}
                   style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceRaised }]}
                 >
-                  <Avatar name={b.displayName} size={40} />
+                  <Avatar name={b.displayName} size={40} uri={photoUrl(b.photoId)} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.rowTitle}>
                       {b.displayName}

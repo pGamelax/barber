@@ -88,6 +88,7 @@ export async function getSchedule(db: Database, ctx: Ctx): Promise<ScheduleOutpu
         return {
           id: b.id,
           displayName: b.displayName,
+          photoId: b.photoMediaId,
           isActive: b.isActive,
           isMe: b.id === a.myBarberId,
           followsBusinessHours: ranges.length === 0,

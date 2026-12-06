@@ -1,5 +1,6 @@
 import type { TeamBarber, TeamMember } from "@barber/shared";
 import { router, useLocalSearchParams } from "expo-router";
+import { photoUrl } from "@/lib/config";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { roleLabel, useOrganization } from "@/features/organizations";
@@ -164,6 +165,7 @@ export default function TeamScreen() {
                         name={b.displayName}
                         size={52}
                         tone={b.hasAccount ? "cream" : "muted"}
+                        uri={photoUrl(b.photoId)}
                       />
                       <View style={{ gap: 2 }}>
                         <Text style={styles.personName} numberOfLines={2}>
@@ -239,7 +241,7 @@ export default function TeamScreen() {
               <Text variant="label">Desativados</Text>
               {inactiveBarbers.map((b) => (
                 <Row key={b.id} testID={`barber-${b.displayName}`} dim>
-                  <Avatar name={b.displayName} size={40} tone="muted" />
+                  <Avatar name={b.displayName} size={40} tone="muted" uri={photoUrl(b.photoId)} />
                   <View style={{ flex: 1 }}>
                     <Text style={styles.rowTitle}>{b.displayName}</Text>
                     <Text
@@ -279,6 +281,7 @@ export default function TeamScreen() {
                 name={m.name}
                 size={40}
                 tone={m.status === "active" ? "cream" : "muted"}
+                uri={photoUrl(t.barbers.find((x) => x.id === m.barberId)?.photoId)}
               />
               <View style={{ flex: 1, gap: 2, minWidth: 160 }}>
                 <Text style={styles.rowTitle}>

@@ -1,5 +1,6 @@
 import { APPOINTMENT_STATUS_LABEL, formatBRL, type AgendaAppointment, type AgendaBarber } from "@barber/shared";
 import { router, useLocalSearchParams } from "expo-router";
+import { photoUrl } from "@/lib/config";
 import { useContext, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { addDays, dayLabel, dayNumber, todayIn, useAgenda, weekdayShort, weekStart } from "@/features/agenda";
@@ -104,7 +105,7 @@ function BarberDay({ b, showName, onOpen, onFree }: { b: AgendaBarber; showName:
     <View style={styles.column} testID={`agenda-${b.displayName}`}>
       {showName ? (
         <View style={styles.colHead}>
-          <Avatar name={b.displayName} size={32} />
+          <Avatar name={b.displayName} size={32} uri={photoUrl(b.photoId)} />
           <Text style={{ fontWeight: "700", fontSize: 15, color: colors.text, flex: 1 }}>
             {b.displayName}
             {b.isMe ? " · você" : ""}
