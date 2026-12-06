@@ -17,15 +17,16 @@ export type EmailJob = z.infer<typeof emailJobSchema>;
 const escapeHtml = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 
+/** Tema (ADR-037) adaptado ao e-mail: fundo creme, cartão branco, botão grafite com texto verde. */
 function layout(appName: string, title: string, paragraphs: string[], cta: { label: string; url: string }): string {
   const body = paragraphs.map((p) => `<p style="margin:0 0 16px;line-height:1.5">${p}</p>`).join("");
-  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f4f1ec;font-family:Arial,Helvetica,sans-serif;color:#1f1d1a">
+  return `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#e6dcc8;font-family:Arial,Helvetica,sans-serif;color:#15171c">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px">
-<tr><td><p style="margin:0 0 24px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">${escapeHtml(appName)}</p>
+<tr><td><p style="margin:0 0 24px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#15171c;font-weight:bold">${escapeHtml(appName)}</p>
 <h1 style="margin:0 0 16px;font-size:22px">${escapeHtml(title)}</h1>${body}
-<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#1f1d1a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${escapeHtml(cta.label)}</a></p>
-<p style="margin:0;font-size:12px;color:#6b665e;line-height:1.5">Se o botão não funcionar, copie e cole este endereço no navegador:<br>${escapeHtml(cta.url)}</p>
+<p style="margin:24px 0"><a href="${escapeHtml(cta.url)}" style="display:inline-block;background:#15171c;color:#3be38b;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${escapeHtml(cta.label)}</a></p>
+<p style="margin:0;font-size:12px;color:#5c5850;line-height:1.5">Se o botão não funcionar, copie e cole este endereço no navegador:<br>${escapeHtml(cta.url)}</p>
 </td></tr></table></td></tr></table></body></html>`;
 }
 

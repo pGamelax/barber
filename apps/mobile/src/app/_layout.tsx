@@ -14,7 +14,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <RootNavigator />
       </QueryClientProvider>
     </SafeAreaProvider>
@@ -34,7 +34,7 @@ function RootNavigator() {
   if (isPending && !loadedOnce.current) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
-        <ActivityIndicator color={colors.brass} />
+        <ActivityIndicator color={colors.accent} />
       </View>
     );
   }

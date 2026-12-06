@@ -46,9 +46,9 @@ export function ToggleRow({
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        trackColor={{ false: colors.line, true: colors.brass }}
-        thumbColor={colors.surface}
-        {...({ activeThumbColor: colors.surface } as object)}
+        trackColor={{ false: colors.lineStrong, true: colors.accent }}
+        thumbColor={colors.cream}
+        {...({ activeThumbColor: colors.cream } as object)}
       />
     </View>
   );
@@ -93,7 +93,7 @@ export function ChoiceChips<T extends string | number>({
               onPress={() => onChange(o.value)}
               style={[styles.chip, selected && styles.chipOn, disabled && !selected && { opacity: 0.5 }]}
             >
-              <Text variant="small" style={{ color: selected ? colors.surface : colors.ink, fontWeight: "600" }}>
+              <Text variant="small" style={{ color: selected ? colors.bg : colors.text, fontWeight: "600" }}>
                 {o.label}
               </Text>
             </Pressable>
@@ -101,7 +101,7 @@ export function ChoiceChips<T extends string | number>({
         })}
         {!known ? (
           <View style={[styles.chip, styles.chipOn]}>
-            <Text variant="small" style={{ color: colors.surface, fontWeight: "600" }}>
+            <Text variant="small" style={{ color: colors.bg, fontWeight: "600" }}>
               {String(value)} (personalizado)
             </Text>
           </View>
@@ -144,7 +144,7 @@ export function SelectField<T extends string>({
         onPress={() => setOpen((o) => !o)}
         style={[styles.select, disabled && { opacity: 0.6 }]}
       >
-        <Text style={{ color: current ? colors.ink : colors.muted, flex: 1 }}>{current?.label ?? placeholder}</Text>
+        <Text style={{ color: current ? colors.text : colors.muted, flex: 1 }}>{current?.label ?? placeholder}</Text>
         <Text style={{ color: colors.muted }}>{open ? "▴" : "▾"}</Text>
       </Pressable>
       {open ? (
@@ -158,7 +158,11 @@ export function SelectField<T extends string>({
                 onChange(o.value);
                 setOpen(false);
               }}
-              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.option, (o.value === value || hovered || pressed) && { backgroundColor: colors.brassSoft }]}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                styles.option,
+                (hovered || pressed) && { backgroundColor: colors.surfaceRaised },
+                o.value === value && { backgroundColor: colors.accentSoft },
+              ]}
             >
               <Text>{o.label}</Text>
             </Pressable>
@@ -182,23 +186,24 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   chip: {
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.lineStrong,
     borderRadius: radius.pill,
     paddingHorizontal: space.md + 2,
     paddingVertical: space.sm,
     backgroundColor: colors.surface,
   },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  // Selecionado em creme (os 30%): o verde fica reservado para a ação principal.
+  chipOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   select: {
     minHeight: 48,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.lineStrong,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     paddingHorizontal: space.lg,
     flexDirection: "row",
     alignItems: "center",
   },
-  menu: { borderWidth: 1, borderColor: colors.line, borderRadius: radius.md, backgroundColor: colors.surface, overflow: "hidden" },
+  menu: { borderWidth: 1, borderColor: colors.lineStrong, borderRadius: radius.md, backgroundColor: colors.surface, overflow: "hidden" },
   option: { paddingHorizontal: space.lg, paddingVertical: space.md },
 });

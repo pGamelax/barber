@@ -32,7 +32,7 @@ export default function OrganizationHome() {
             <View style={styles.titleRow}>
               <Text variant="display" testID="org-title">{org.data.name}</Text>
               <View style={styles.pill}>
-                <Text variant="small" style={{ color: colors.brass, fontWeight: "700" }}>
+                <Text variant="small" style={{ color: colors.accent, fontWeight: "700" }}>
                   Teste grátis
                 </Text>
               </View>
@@ -95,7 +95,7 @@ export default function OrganizationHome() {
 const styles = StyleSheet.create({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" },
-  pill: { backgroundColor: colors.brassSoft, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 2 },
+  pill: { backgroundColor: colors.accentSoft, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 2 },
   grid: { gap: space.lg },
   gridWide: { flexDirection: "row", flexWrap: "wrap" },
   cell: {},

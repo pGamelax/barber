@@ -49,17 +49,17 @@ export default function EnableTwoFactor() {
         </form>
       ) : (
         <div className="mt-4 flex flex-col gap-5">
-          <div className="rounded-[14px] border border-line bg-white p-6">
-            <p className="text-sm text-ink">1. Escaneie o QR code no app autenticador.</p>
+          <div className="rounded-[14px] border border-line bg-surface p-6">
+            <p className="text-sm text-cream">1. Escaneie o QR code no app autenticador.</p>
             {/* imagem gerada localmente (data URL); não passa pelo otimizador do Next */}
             <img src={setup.qr} alt="QR code para o app autenticador" className="my-4 h-[220px] w-[220px]" />
             <p className="text-xs text-muted">
-              Ou digite a chave: <code data-testid="totp-secret" className="break-all text-ink">{setup.secret}</code>
+              Ou digite a chave: <code data-testid="totp-secret" className="break-all text-cream">{setup.secret}</code>
             </p>
           </div>
-          <div className="rounded-[14px] border border-line bg-white p-6">
-            <p className="text-sm text-ink">2. Guarde os códigos de recuperação em lugar seguro (cada um funciona uma vez):</p>
-            <ul className="mt-3 grid grid-cols-2 gap-1 font-mono text-sm text-ink">
+          <div className="rounded-[14px] border border-line bg-surface p-6">
+            <p className="text-sm text-cream">2. Guarde os códigos de recuperação em lugar seguro (cada um funciona uma vez):</p>
+            <ul className="mt-3 grid grid-cols-2 gap-1 font-mono text-sm text-cream">
               {setup.backupCodes.map((c) => (
                 <li key={c}>{c}</li>
               ))}

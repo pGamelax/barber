@@ -9,6 +9,12 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-037 — Tema escuro 60-30-10
+**Status:** Aprovada (2026-12-06, definido pelo responsável pelo produto)
+**Decisão:** 60% grafite `#15171C` (fundo e superfícies), 30% creme `#E6DCC8` (textos, chips selecionados, elementos secundários), 10% verde `#3BE38B` (ação principal, foco, estado ativo, marca). Tokens em `apps/mobile/src/ui/theme.ts`, espelhados em `apps/admin/src/app/globals.css`.
+**Regras de contraste (WCAG):** todo texto ≥ 4,5:1 (creme sobre cartão 11,9:1; verde sobre cartão 9,6:1; grafite sobre verde 10,7:1; texto de apoio 5,2:1); bordas de campo ≥ 3:1 (`#716E68`, 3,17:1). Verde nunca sobre fundo claro (1,67:1): nos e-mails, que abrem em fundo claro, o verde aparece só dentro de botão grafite.
+**Uso do verde:** reservado à ação principal de cada tela, interruptores ligados, foco e marca; seleção em chips usa creme para o verde continuar raro.
+
 ### ADR-036 — Busca de endereço por CEP pela nossa API (ViaCEP + BrasilAPI)
 **Status:** Aprovada (2026-12-06, pedido do responsável pelo produto)
 **Decisão:** `GET /v1/cep/:cep` (exige login, 30 buscas/min) consulta o ViaCEP e, se ele falhar ou não conhecer o CEP, a BrasilAPI v2. Cache em memória: 24 h para encontrados, 1 h para inexistentes. Os dois fora do ar → `503 CEP_SERVICE_UNAVAILABLE` e o app pede preenchimento manual.
@@ -172,7 +178,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
-| P-10 | Nome, marca e identidade visual definitivos | Definir nome/logotipo; aprovar direção visual (ARCHITECTURE §15) | 🟡 antes da Fase 7 |
+| P-10 | Nome e marca definitivos (cores definidas: ADR-037) | Definir nome/logotipo; aprovar direção visual (ARCHITECTURE §15) | 🟡 antes da Fase 7 |
 | P-11 | Planos e limites | Planos iniciais e limites (trial já aprovado: 14 dias) | 🟡 Fase 5 |
 | P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff`, `barbers_can_manage_own_availability`, `barbers_can_block_time` | 🟡 Fase 2 |
 | P-09 | Geocodificação e mapas | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
