@@ -31,6 +31,8 @@ const envSchema = z.object({
     .default("true")
     .transform((v) => v === "true"),
   TRIAL_DAYS: z.coerce.number().int().positive().default(14),
+  /** Endereço do app no navegador, usado nos links de convite (ex.: https://painel.seudominio.com). */
+  APP_PUBLIC_URL: z.url().default("http://localhost:8081"),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   APPLE_CLIENT_ID: z.string().optional(),

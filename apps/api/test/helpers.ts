@@ -65,6 +65,13 @@ export async function seedOrg(
     customerId,
     orgId,
   ]);
+  // Convite e serviço do barbeiro, para que todas as tabelas de tenant tenham linhas.
+  await su.query(`insert into barber_services (barber_id, service_id, organization_id) values ($1, $2, $3)`, [barberId, serviceId, orgId]);
+  await su.query(
+    `insert into organization_invitations (organization_id, email, name, role, token_hash, invited_by, expires_at)
+     values ($1, $2, 'Convidado', 'barber', $3, $4, now() + interval '7 days')`,
+    [orgId, `conv-${unique()}@teste.dev`, `hash-${unique()}`, ownerId],
+  );
   // Um agendamento distante no futuro, para que todas as tabelas de tenant tenham linhas.
   const far = new Date(Date.now() + 365 * 864e5);
   await su.query(

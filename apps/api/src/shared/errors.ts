@@ -54,6 +54,18 @@ export function mapDatabaseError(err: unknown): AppError | undefined {
       "Você é o único proprietário de uma barbearia. Transfira a propriedade antes de excluir a conta",
     );
   }
+  const inviteErrors: Record<string, [ErrorCode, number, string]> = {
+    INVITE_INVALID: [ErrorCode.INVITE_INVALID, 404, "Convite não encontrado"],
+    INVITE_EXPIRED: [ErrorCode.INVITE_EXPIRED, 410, "Este convite expirou. Peça um novo a quem convidou."],
+    INVITE_USED: [ErrorCode.INVITE_USED, 409, "Este convite já foi usado ou cancelado."],
+    INVITE_EMAIL_MISMATCH: [ErrorCode.INVITE_EMAIL_MISMATCH, 403, "Este convite foi enviado para outro e-mail. Entre com a conta desse e-mail."],
+    ALREADY_MEMBER: [ErrorCode.ALREADY_MEMBER, 409, "Você já faz parte desta barbearia."],
+    BARBER_TAKEN: [ErrorCode.BARBER_TAKEN, 409, "Este perfil de profissional já está ligado a outra conta."],
+  };
+  if (pgErr.code === "23514" && pgErr.hint && inviteErrors[pgErr.hint]) {
+    const [code, status, message] = inviteErrors[pgErr.hint]!;
+    return new AppError(code, status, message);
+  }
   if (pgErr.code === "23514" && pgErr.hint === "INVALID_TRANSITION") {
     return errors.conflict(ErrorCode.INVALID_TRANSITION, "Mudança de status não permitida");
   }
