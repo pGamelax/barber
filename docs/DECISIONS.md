@@ -9,6 +9,13 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-038 — Reservas entram em fila por barbeiro antes de gravar
+**Status:** Aprovada (2026-12-06)
+**Contexto:** no CI (Windows), 30 reservas simultâneas no mesmo horário resultaram em 14 impasses (`40P01`) e 16 tempos esgotados (`57014`), sem nenhuma reserva gravada. O retrato do banco mostrou inserções esperando umas pelas outras (`transactionid`), em ciclo: inserções concorrentes numa constraint de exclusão enxergam a linha ainda não confirmada da outra e esperam; o Postgres desfaz um impasse por vez, a cada `deadlock_timeout` (1 s).
+**Decisão:** todo agendamento é gravado por `insertAppointment()` (`apps/api/src/modules/appointments/booking.ts`), que antes trava a linha do barbeiro com `SELECT … FOR NO KEY UPDATE`. Reservas do mesmo barbeiro entram em fila; a seguinte encontra a anterior já confirmada e recebe `23P01` → `409 SLOT_UNAVAILABLE` na hora. `appointments_no_overlap` continua sendo a garantia final.
+**Por que `FOR NO KEY UPDATE`:** serializa quem reserva sem bloquear verificações de chave estrangeira de outras tabelas que apontam para o barbeiro.
+**Prova:** teste determinístico verifica que a segunda reserva espera na trava do barbeiro, e não no INSERT (sem a trava, o teste falha); 5 rodadas de 30 reservas simultâneas com limite de 5 s.
+
 ### ADR-037 — Tema escuro 60-30-10
 **Status:** Aprovada (2026-12-06, definido pelo responsável pelo produto)
 **Decisão:** 60% grafite `#15171C` (fundo e superfícies), 30% creme `#E6DCC8` (textos, chips selecionados, elementos secundários), 10% verde `#3BE38B` (ação principal, foco, estado ativo, marca). Tokens em `apps/mobile/src/ui/theme.ts`, espelhados em `apps/admin/src/app/globals.css`.
