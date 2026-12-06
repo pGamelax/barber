@@ -6,12 +6,22 @@ import type { Env } from "../config/env.js";
 import type { Database } from "../infra/db/client.js";
 import * as schema from "../infra/db/schema/index.js";
 import { enqueueEmail } from "../shared/outbox.js";
+import { isDevLanOrigin } from "./dev-origins.js";
 
 /**
  * Better Auth apenas para autenticação (ADR-020): contas, sessões, OAuth, verificação de e-mail,
  * redefinição de senha e 2FA. Organizações e funções são do domínio.
  * Sessões no PostgreSQL, sem Redis (ADR-028).
  */
+/** Origens confiáveis: a lista do .env; fora de produção, também o app na rede local (dev-origins.ts). */
+export function trustedOriginsFor(env: Pick<Env, "NODE_ENV" | "TRUSTED_ORIGINS">) {
+  if (env.NODE_ENV === "production") return env.TRUSTED_ORIGINS;
+  return (request?: Request) => {
+    const origin = request?.headers.get("origin") ?? request?.headers.get("expo-origin");
+    return isDevLanOrigin(origin) ? [...env.TRUSTED_ORIGINS, origin] : env.TRUSTED_ORIGINS;
+  };
+}
+
 export function createAuth(env: Env, db: Database) {
   const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
   if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
@@ -26,7 +36,7 @@ export function createAuth(env: Env, db: Database) {
     baseURL: env.API_PUBLIC_URL,
     basePath: "/v1/auth",
     secret: env.BETTER_AUTH_SECRET,
-    trustedOrigins: env.TRUSTED_ORIGINS,
+    trustedOrigins: trustedOriginsFor(env),
     database: drizzleAdapter(db, { provider: "pg", schema, usePlural: true }),
     advanced: {
       database: { generateId: "uuid" },

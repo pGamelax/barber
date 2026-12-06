@@ -11,6 +11,7 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Desenvolvimento no celular: o app acha a API sozinho pelo IP do computador; fora de produção a API aceita origens da rede local |
 | 2026-12-06 | App atual passa a ser só de gestão; cliente agenda pela web e terá app próprio depois (ADR-040). Novo visual "Cadeira" com abas (ADR-041) |
 | 2026-12-06 | Fase 2, entrega 3: equipe — convites por e-mail, profissionais sem app, serviços de cada profissional, funções (ADR-039) |
 | 2026-12-06 | Reservas em fila por barbeiro: corrige impasses entre reservas simultâneas (ADR-038) |
@@ -115,7 +116,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-159 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+175 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
