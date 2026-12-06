@@ -113,6 +113,41 @@ try {
   step(`barbearia criada e painel aberto (/barbearia/${slug})`);
   await page.screenshot({ path: `${SHOTS}05-painel-desktop.png` });
 
+  // Fase 2, entrega 1: dados e regras da barbearia.
+  await (await byTestId(page, "go-settings")).click();
+  await byTestId(page, "sec-rules");
+  await (await byTestId(page, "f-phone")).fill("11 97777-6666");
+  await (await byTestId(page, "f-cep")).fill("01310-100");
+  await (await byTestId(page, "f-street")).fill("Rua Augusta");
+  await (await byTestId(page, "f-number")).fill("1500");
+  await (await byTestId(page, "f-district")).fill("Consolação");
+  await (await byTestId(page, "f-city")).fill("São Paulo");
+  await (await byTestId(page, "f-state")).click();
+  await (await byTestId(page, "f-state-SP")).click();
+  await (await byTestId(page, "f-interval-30")).click();
+  await (await byTestId(page, "f-cancel-1440")).click();
+  await (await byTestId(page, "f-autoconfirm")).click();
+  await page.screenshot({ path: `${SHOTS}05b-configuracoes-desktop.png`, fullPage: true });
+  await (await byTestId(page, "save")).click();
+  await byTestId(page, "saved");
+  step("dados e regras salvos pela tela de configurações");
+
+  await page.reload();
+  await byTestId(page, "sec-rules");
+  if ((await (await byTestId(page, "f-city")).inputValue()) !== "São Paulo") throw new Error("cidade não persistiu");
+  if ((await (await byTestId(page, "f-phone")).inputValue()) !== "11 97777-6666") throw new Error("telefone não persistiu");
+  if ((await (await byTestId(page, "f-interval-30")).getAttribute("aria-checked")) !== "true") throw new Error("intervalo não persistiu");
+  step("depois de recarregar, os valores continuam lá");
+
+  await (await byTestId(page, "f-phone")).fill("1234");
+  await (await byTestId(page, "save")).click();
+  await page.getByText("Use DDD + número").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  step("telefone inválido mostra erro no campo e não salva");
+  await (await byTestId(page, "back-panel")).click();
+  const addr = await byTestId(page, "org-address");
+  if (!(await addr.textContent())?.includes("Rua Augusta, 1500")) throw new Error("endereço não aparece no painel");
+  step("painel mostra o endereço");
+
   await page.goto(WEB);
   await byTestId(page, `ctx-org-${slug}`);
   step("barbearia aparece no seletor com a função de proprietário");
@@ -123,18 +158,27 @@ try {
   await (await byTestId(page, `ctx-org-${slug}`)).click();
   await byTestId(page, "org-title");
   await page.screenshot({ path: `${SHOTS}08-painel-celular.png`, fullPage: true });
+  await (await byTestId(page, "go-settings")).click();
+  await byTestId(page, "sec-rules");
+  await page.screenshot({ path: `${SHOTS}09-configuracoes-celular.png`, fullPage: true });
   step("layout de celular renderiza");
 
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto(`${WEB}/conta`);
   if ((await (await byTestId(page, "account-email")).textContent()) !== user.email) throw new Error("conta errada");
+  // DELETE pelo navegador (CORS): único dono não pode excluir a conta, e a mensagem aparece.
+  await (await byTestId(page, "delete-start")).click();
+  await (await byTestId(page, "delete-confirm")).click();
+  await page.getByText("único proprietário").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  step("exclusão de conta pelo navegador chega à API (bloqueada por ser único dono)");
   await (await byTestId(page, "signout")).click();
   await page.waitForURL(/\/entrar/, { timeout: 15_000 });
   await page.goto(WEB);
   await page.waitForURL(/\/entrar/, { timeout: 15_000 });
   step("sair encerra a sessão e protege as rotas de novo");
 
-  const relevant = consoleErrors.filter((e) => !/status of 40[13]/.test(e));
+  // 401/403 (sessão) e 409 (exclusão bloqueada) são respostas esperadas do fluxo.
+  const relevant = consoleErrors.filter((e) => !/status of 40[139]/.test(e));
   if (relevant.length) {
     console.log("erros no console:", relevant);
     throw new Error("erros no console do navegador");

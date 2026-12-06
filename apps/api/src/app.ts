@@ -52,6 +52,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(cors, {
     origin: deps.env.TRUSTED_ORIGINS.filter((o) => o.startsWith("http")),
     credentials: true,
+    // O padrão do @fastify/cors libera só GET/HEAD/POST: PATCH e DELETE vindos do navegador
+    // (salvar configurações, excluir conta) seriam bloqueados no preflight.
+    methods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE"],
   });
   // Rate limit geral em memória (instância única, ADR-028). Rotas de auth têm limites próprios no Better Auth.
   await app.register(rateLimit, { max: 300, timeWindow: "1 minute" });

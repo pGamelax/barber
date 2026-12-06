@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CreateOrganizationInput, OrganizationOutput, OrgRole } from "@barber/shared";
+import type {
+  CreateOrganizationInput,
+  OrganizationDetailsOutput,
+  OrganizationOutput,
+  OrgRole,
+  UpdateOrganizationInput,
+} from "@barber/shared";
 import { api } from "@/lib/api";
 
 export interface UserContext {
@@ -21,7 +27,7 @@ export function useContexts() {
 export function useOrganization(orgId: string | undefined) {
   return useQuery({
     queryKey: ["org", orgId],
-    queryFn: () => api<OrganizationOutput>(`/v1/orgs/${orgId}`),
+    queryFn: () => api<OrganizationDetailsOutput>(`/v1/orgs/${orgId}`),
     enabled: !!orgId,
   });
 }
@@ -31,6 +37,18 @@ export function useCreateOrganization() {
   return useMutation({
     mutationFn: (input: CreateOrganizationInput) => api<OrganizationOutput>("/v1/organizations", { method: "POST", body: input }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["me", "contexts"] }),
+  });
+}
+
+export function useUpdateOrganization(orgId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: UpdateOrganizationInput) =>
+      api<OrganizationDetailsOutput>(`/v1/orgs/${orgId}`, { method: "PATCH", body: input }),
+    onSuccess: (org) => {
+      qc.setQueryData(["org", orgId], org);
+      void qc.invalidateQueries({ queryKey: ["me", "contexts"] });
+    },
   });
 }
 
