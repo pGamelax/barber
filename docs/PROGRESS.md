@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-05
-**Fase atual:** FASE 2 — Gestão das barbearias — **em andamento** (entrega 1 de 4). Fase 1 encerrada em 2026-12-06.
+**Fase atual:** FASE 2 — Gestão das barbearias — **em andamento** (entregas 1 e 2 de 4). Fase 1 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -11,6 +11,7 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Fase 2, entrega 2: serviços (cadastro, edição, desativação, ordem) |
 | 2026-12-06 | Busca automática de endereço por CEP (ADR-036) |
 | 2026-12-06 | Fase 2, entrega 1: dados, regras de agendamento e permissões da barbearia; CORS para PATCH/DELETE |
 | 2026-12-05 | Fase 1, entrega 4: CI em Windows, painel admin com 2FA, backups criptografados com teste de restauração |
@@ -20,6 +21,13 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 2 — entrega 2 (serviços)
+- [x] API `GET/POST /v1/orgs/:orgId/services`, `PATCH .../services/:id`, `PUT .../services/order`; proprietário e gerente gerenciam (PRODUCT §4), barbeiro só consulta
+- [x] Nome único entre os serviços ativos (sem diferenciar maiúsculas), limites no banco (8 h, intervalo de 2 h em passos de 5, R$ 10.000), até 100 serviços por barbearia; desativar em vez de apagar
+- [x] Intervalo depois do atendimento por serviço (P-08 aprovado como recomendado: opcional, padrão 0)
+- [x] App: lista com ordem (setas), desativados sob demanda, formulário com preço em reais e durações comuns
+- [x] Auditoria: criar, editar, ativar/desativar, reordenar
 
 ### Fase 2 — entrega 1 (dados e regras da barbearia)
 - [x] `GET /v1/orgs/:orgId` com dados completos, regras de agendamento, permissões e a função de quem pede
@@ -84,7 +92,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-105 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+132 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
@@ -93,6 +101,7 @@ Restante da Fase 1:
 | `apps/api/test/worker.test.ts` | permissões (app só insere no outbox; worker sem DDL); 1 evento → 1 job; rollback não gera job; 3 relays em paralelo sem duplicar; tipo desconhecido adiado; e-mail com idempotência, escape de HTML, erros permanentes × temporários; ponta a ponta; manutenção |
 | `apps/api/test/account.test.ts` | verificação de e-mail obrigatória; redefinição sem revelar se o e-mail existe; exclusão de conta (login recente, único proprietário, anonimização completa); bootstrap de admin |
 | `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
+| `apps/api/test/services.test.ts` | cadastro com padrões e posição; gerente cria, barbeiro só lê; nome repetido; 7 casos de validação; limites também no banco; edição auditada; desativar/reativar com nome ocupado; reordenação completa; isolamento (outra barbearia não lê, não edita nem reordena); reais ↔ centavos |
 | `apps/api/test/cep.test.ts` | provedor principal, reserva quando cai ou não conhece o CEP, inexistente, os dois fora do ar (sem cache do erro), resposta inesperada, cache de 24 h, login obrigatório, 400/404/503, limite de 30/min |
 | `apps/api/test/organization-settings.test.ts` | leitura por função; edição pelo dono (normalização de CEP e vazios); auditoria sem valores; troca de endereço do link; 10 casos de validação; gerente/barbeiro 403; outra barbearia 404 |
 | `apps/api/test/api.test.ts` | cadastro/sessão; hash de senha; criação de barbearia com trial/outbox/auditoria; slug duplicado/reservado; 401/404 entre barbearias; vínculo desativado; contextos; guard de admin (sem 2FA, sessão antiga); rate limit de login |
@@ -136,7 +145,7 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da Fase 2, entrega 1.
-2. Fase 2, entrega 2: serviços (preço, duração, intervalo após o atendimento — P-08).
-3. Fase 2, entregas 3 e 4: equipe (convites) e horários (funcionamento, jornadas, folgas).
+1. Revisão e merge do PR da Fase 2, entrega 2.
+2. Fase 2, entrega 3: equipe (convites por e-mail, gerentes, barbeiros com e sem conta, quais serviços cada barbeiro faz).
+3. Fase 2, entrega 4: horários (funcionamento, jornadas, folgas, bloqueios).
 4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.

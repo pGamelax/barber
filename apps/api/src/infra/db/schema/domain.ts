@@ -177,6 +177,14 @@ export const services = pgTable(
     check("services_duration", sql`${t.durationMinutes} > 0 and ${t.durationMinutes} % 5 = 0`),
     check("services_buffer", sql`${t.bufferAfterMinutes} >= 0`),
     check("services_price", sql`${t.priceCents} >= 0`),
+    // Fase 2: limites de sanidade (8 h de atendimento, 2 h de intervalo, R$ 10.000) e nome único
+    // entre os serviços ativos da barbearia, sem diferenciar maiúsculas.
+    check("services_duration_max", sql`${t.durationMinutes} <= 480`),
+    check("services_buffer_max", sql`${t.bufferAfterMinutes} <= 120 and ${t.bufferAfterMinutes} % 5 = 0`),
+    check("services_price_max", sql`${t.priceCents} <= 1000000`),
+    uniqueIndex("services_org_active_name_key")
+      .on(t.organizationId, sql`lower(${t.name})`)
+      .where(sql`${t.isActive}`),
   ],
 );
 

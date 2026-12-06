@@ -11,7 +11,6 @@ export default function OrganizationHome() {
 
   const modules = [
     { title: "Agenda", text: "Atendimentos do dia, da semana e do mês.", phase: "Fase 3" },
-    { title: "Serviços", text: "Cortes, barba e combos, com preço e duração.", phase: "Fase 2" },
     { title: "Equipe", text: "Barbeiros, horários de trabalho e folgas.", phase: "Fase 2" },
     { title: "Clientes", text: "Histórico e contato de quem já veio.", phase: "Fase 2" },
   ];
@@ -62,6 +61,17 @@ export default function OrganizationHome() {
                 <Text variant="eyebrow">{org.data.myRole === "owner" ? "Configurar" : "Consultar"}</Text>
                 <Text variant="title">Dados e regras</Text>
                 <Text variant="small">Contato, endereço, link de agendamento, regras e permissões da equipe.</Text>
+              </Card>
+            </View>
+            <View style={[styles.cell, wide && styles.cellWide]}>
+              <Card
+                testID="go-services"
+                accessibilityLabel="Serviços da barbearia"
+                onPress={() => router.push({ pathname: "/barbearia/[orgId]/servicos", params: { orgId: org.data.id } })}
+              >
+                <Text variant="eyebrow">{org.data.myRole === "barber" ? "Consultar" : "Cadastrar"}</Text>
+                <Text variant="title">Serviços</Text>
+                <Text variant="small">Cortes, barba e combos, com preço, duração e ordem de exibição.</Text>
               </Card>
             </View>
             {modules.map((m) => (

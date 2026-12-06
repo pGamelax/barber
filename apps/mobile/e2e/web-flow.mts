@@ -167,6 +167,63 @@ try {
   if (!(await addr.textContent())?.includes("Rua Augusta, 1500")) throw new Error("endereço não aparece no painel");
   step("painel mostra o endereço");
 
+  // Fase 2, entrega 2: serviços.
+  await (await byTestId(page, "go-services")).click();
+  await byTestId(page, "services-empty");
+  step("serviços: lista vazia com orientação");
+
+  async function newService(name: string, price: string, durationChip: number, bufferChip?: number) {
+    await (await byTestId(page, "new-service")).click();
+    await (await byTestId(page, "s-name")).fill(name);
+    await (await byTestId(page, "s-price")).fill(price);
+    await (await byTestId(page, `s-duration-pick-${durationChip}`)).click();
+    if (bufferChip !== undefined) await (await byTestId(page, `s-buffer-${bufferChip}`)).click();
+    await (await byTestId(page, "s-submit")).click();
+    await byTestId(page, `service-${name}`);
+  }
+  await newService("Corte", "45,00", 30);
+  await newService("Barba", "30", 20, 5);
+  const meta = (await (await byTestId(page, "service-meta-Barba")).textContent())?.replace(/\u00A0/g, " ");
+  if (meta !== "20 min · R$ 30,00 · +5 min de intervalo") throw new Error(`resumo do serviço: ${meta}`);
+  step("serviços cadastrados com preço em reais, duração e intervalo");
+
+  const order = async () =>
+    page.locator('[data-testid^="service-"]:not([data-testid^="service-meta"])').filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+  await (await byTestId(page, "up-Barba")).click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="up-Barba"]')?.getAttribute("aria-disabled") === "true");
+  await page.waitForTimeout(500);
+  await page.reload();
+  await byTestId(page, "service-Barba");
+  const o = await order();
+  if (o.join() !== "service-Barba,service-Corte") throw new Error(`ordem não persistiu: ${o.join()}`);
+  step("ordem alterada e mantida depois de recarregar");
+  await page.screenshot({ path: `${SHOTS}05c-servicos-desktop.png`, fullPage: true });
+
+  await (await byTestId(page, "new-service")).click();
+  await (await byTestId(page, "s-name")).fill("barba");
+  await (await byTestId(page, "s-price")).fill("10");
+  await (await byTestId(page, "s-submit")).click();
+  await page.getByText("Já existe um serviço ativo com esse nome").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  await (await byTestId(page, "s-price")).fill("abc");
+  await (await byTestId(page, "s-submit")).click();
+  await page.getByText("Informe o preço").filter({ visible: true }).waitFor({ timeout: 10_000 });
+  step("nome repetido e preço inválido são avisados no formulário");
+  await page.goBack();
+  await byTestId(page, "edit-Corte");
+
+  await (await byTestId(page, "edit-Corte")).click();
+  await (await byTestId(page, "s-price")).fill("50,00");
+  await (await byTestId(page, "s-active")).click();
+  await (await byTestId(page, "s-submit")).click();
+  await byTestId(page, "show-inactive");
+  if (await page.getByTestId("service-Corte").filter({ visible: true }).count()) throw new Error("serviço desativado continua visível");
+  await (await byTestId(page, "show-inactive")).click();
+  const corteMeta = (await (await byTestId(page, "service-meta-Corte")).textContent())?.replace(/\u00A0/g, " ");
+  if (!corteMeta?.includes("R$ 50,00")) throw new Error(`preço editado: ${corteMeta}`);
+  step("editar preço e desativar; desativados aparecem só quando pedidos");
+  await (await byTestId(page, "back-panel")).click();
+  await byTestId(page, "go-services");
+
   await page.goto(WEB);
   await byTestId(page, `ctx-org-${slug}`);
   step("barbearia aparece no seletor com a função de proprietário");
@@ -180,6 +237,10 @@ try {
   await (await byTestId(page, "go-settings")).click();
   await byTestId(page, "sec-rules");
   await page.screenshot({ path: `${SHOTS}09-configuracoes-celular.png`, fullPage: true });
+  await (await byTestId(page, "back-panel")).click();
+  await (await byTestId(page, "go-services")).click();
+  await byTestId(page, "service-Barba");
+  await page.screenshot({ path: `${SHOTS}10-servicos-celular.png`, fullPage: true });
   step("layout de celular renderiza");
 
   await page.setViewportSize({ width: 1280, height: 860 });
