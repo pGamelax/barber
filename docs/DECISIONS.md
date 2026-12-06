@@ -9,6 +9,12 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-048 — Publicar a página de agendamento e link compartilhado com prévia
+**Status:** Aprovada (2026-12-06, Fase 3, entrega 3a)
+**Publicar:** `GET/PUT /v1/orgs/:orgId/publication`. Qualquer membro vê o checklist; só o proprietário publica ou tira do ar. Publicar exige endereço (rua e cidade), ao menos um serviço ativo, um profissional ativo que aceite agendamento online e faça um serviço ativo, e horário de funcionamento; senão `409 PUBLISH_NOT_READY` com `details.missing`. Localização no mapa só avisa (sem ela a barbearia não aparece em "Perto de você", ADR-047). Tirar do ar nunca é bloqueado e não cancela horários marcados. Ambos ficam na auditoria.
+**Link compartilhado:** `/s/<slug>`, servido pela API (fora de `/v1`): HTML mínimo com Open Graph (nome, descrição ou "Agende seu horário online · bairro, cidade. A partir de R$ X") e redirecionamento imediato para `<CLIENT_PUBLIC_URL>/b/<slug>`. Motivo: WhatsApp e redes não executam o app (JavaScript), então precisam de HTML pronto; o app do cliente segue estático. Tudo escapado, CSP `default-src 'none'`, cache de 5 min; barbearia fora do ar → 404 sem dados. Em desenvolvimento, se `CLIENT_PUBLIC_URL` aponta para localhost, o destino usa o host de quem pediu (celular na rede local).
+**Produção (pendente com P-15):** o proxy do domínio público encaminha `/s/*` para a API e o app usa `EXPO_PUBLIC_SHARE_URL` com esse domínio. Sem logo ainda (R2), a prévia não tem imagem.
+
 ### ADR-047 — Cliente encontra barbearias por proximidade (raio em km)
 **Status:** Aprovada (2026-12-06, pedido do responsável pelo produto). Altera ADR-030/ADR-043: o app do cliente deixa de depender do link; o link `/b/<slug>` continua funcionando.
 **Localização da barbearia:** `organizations.latitude/longitude` (`double precision`, as duas ou nenhuma, faixas válidas por check). O dono marca na gestão com o GPS do aparelho estando na barbearia ("Usar minha localização atual", em Configurações › Endereço). Barbearia sem coordenadas não aparece na busca por proximidade (só pelo link). Confirmação no mapa e geocodificação paga continuam em P-09.

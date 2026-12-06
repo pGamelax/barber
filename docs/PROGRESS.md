@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-06
-**Fase atual:** FASE 3 — Agenda e agendamento pelo link — **em andamento** (entrega 1 de 3). Fase 2 encerrada em 2026-12-06. Fase 1 encerrada em 2026-12-06.
+**Fase atual:** FASE 3 — Agenda e agendamento pelo link — **em andamento** (entrega 3 de 3 em andamento). Fase 2 encerrada em 2026-12-06. Fase 1 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -12,6 +12,7 @@
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | Fase 3, entrega 3a: publicar a página pelo app (checklist do que falta) e link compartilhado com prévia no WhatsApp (ADR-048) |
 | 2026-12-06 | App do cliente com abas: barbearias perto de você com seletor de raio em km, sem precisar do link; dono marca a localização pelo GPS (ADR-047) |
 | 2026-12-06 | Foto dos profissionais e campos acima do teclado no celular (ADR-046) |
 | 2026-12-06 | Fase 3, entrega 2b: app do cliente (`apps/cliente`, Expo web + celular) e pacote visual `@barber/ui` |
