@@ -118,6 +118,7 @@ Teste ponta a ponta da versão web (Chrome real; API, worker e build web rodando
 pnpm --filter @barber/mobile build:web && node scripts/serve-static.mjs apps/mobile/dist 8081 &
 pnpm --filter @barber/cliente build:web && node scripts/serve-static.mjs apps/cliente/dist 8082 &
 E2E_DB_URL=postgres://postgres:postgres@localhost:5432/barber pnpm --filter @barber/mobile exec tsx e2e/web-flow.mts
+E2E_DB_URL=postgres://postgres:postgres@localhost:5432/barber pnpm --filter @barber/mobile exec tsx e2e/setup-flow.mts   # assistente de configuração
 ```
 
 ### Painel admin

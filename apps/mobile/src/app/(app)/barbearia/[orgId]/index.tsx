@@ -55,42 +55,48 @@ export default function Today() {
   // "Hoje, 6 de dez" no fuso da barbearia (sem o ponto da abreviação).
   const today = `Hoje, ${new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: o?.timezone }).replace(/\.$/, "")}`;
   const path = (p: string) => router.push(`/barbearia/${orgId}${p}` as never);
+  // O dono configura pelo assistente (um passo por vez); gerentes vão direto à tela.
+  const owner = o?.myRole === "owner";
+  const setup = (n: number, screen: string) => () =>
+    owner
+      ? router.push(`/configurar/${orgId}?passo=${n}` as never)
+      : path(screen);
 
   const steps: Step[] = [
     {
       key: "dados",
-      title: "Dados e endereço",
-      hint: "Telefone e onde fica a barbearia.",
-      done: !!(o?.phone && o?.addressLine),
-      go: () => path("/mais/configuracoes"),
+      title: "Endereço",
+      hint: "Onde fica a barbearia.",
+      done: !!(o?.addressLine && o?.city),
+      go: setup(0, "/mais/configuracoes"),
     },
     {
       key: "servicos",
       title: "Serviços",
       hint: "O que você oferece, com preço e duração.",
       done: activeServices > 0,
-      go: () => path("/mais/servicos"),
+      go: setup(1, "/mais/servicos"),
     },
     {
       key: "equipe",
       title: "Profissionais",
       hint: "Quem atende e quais serviços faz.",
       done: activeBarbers > 0,
-      go: () => path("/equipe"),
+      go: setup(2, "/equipe"),
     },
     {
       key: "horarios",
       title: "Horários de atendimento",
       hint: "Dias e horas em que a barbearia atende.",
       done: (schedule.data?.businessHours.length ?? 0) > 0,
-      go: () => path("/mais/horarios"),
+      go: setup(3, "/mais/horarios"),
     },
     {
       key: "publicar",
       title: "Publicar a página",
       hint: "O link para seus clientes marcarem.",
       done: !!o?.isPublished,
-      go: () => path("/mais/pagina"),
+      go: setup(4, "/mais/pagina"),
     },
   ];
   const next = steps.find((s) => !s.done && !s.soon);

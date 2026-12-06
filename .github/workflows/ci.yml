@@ -185,6 +185,12 @@ jobs:
           E2E_DB_URL: postgres://postgres:postgres@localhost:5432/barber
           CHROME_PATH: /usr/bin/google-chrome
         run: pnpm exec tsx e2e/web-flow.mts
+      - name: E2E do assistente de configuração (celular)
+        working-directory: apps/mobile
+        env:
+          E2E_DB_URL: postgres://postgres:postgres@localhost:5432/barber
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm exec tsx e2e/setup-flow.mts
       - name: E2E do painel admin (2FA com TOTP)
         working-directory: apps/admin
         env:
