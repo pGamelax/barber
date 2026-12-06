@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-05
-**Fase atual:** FASE 1 — Fundação — **em andamento** (4 entregas concluídas; aguardando aprovação para encerrar a fase).
+**Fase atual:** FASE 2 — Gestão das barbearias — **em andamento** (entrega 1 de 4). Fase 1 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -10,6 +10,8 @@
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
+| 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Fase 2, entrega 1: dados, regras de agendamento e permissões da barbearia; CORS para PATCH/DELETE |
 | 2026-12-05 | Fase 1, entrega 4: CI em Windows, painel admin com 2FA, backups criptografados com teste de restauração |
 | 2026-12-05 | Gestão da barbearia no app Expo, também no navegador; site de vendas adiado (ADR-034) |
 | 2026-12-05 | Fase 1, entrega 3: app Expo (iOS/Android/web), autenticação, seletor de contexto, cadastro de barbearia, conta |
@@ -17,6 +19,13 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 2 — entrega 1 (dados e regras da barbearia)
+- [x] `GET /v1/orgs/:orgId` com dados completos, regras de agendamento, permissões e a função de quem pede
+- [x] `PATCH /v1/orgs/:orgId` só para OWNER: dados, endereço, fuso, endereço do link, regras de agendamento, permissões da equipe (P-19); campos desconhecidos recusados; auditoria com os nomes dos campos alterados
+- [x] App: tela "Dados e regras" (celular e computador, duas colunas no largo), somente leitura para gerente e barbeiro; componentes `Section`, `ToggleRow`, `ChoiceChips`, `SelectField`
+- [x] Correção: CORS liberava só GET/HEAD/POST; salvar (PATCH) e excluir conta (DELETE) pelo navegador estavam bloqueados
+- [x] Acessibilidade na web: componentes usam `role`/`aria-*` (o React Native Web ignora `accessibilityState`)
 
 ### Fase 1 — entrega 4 (admin, backups, Windows)
 - [x] CI também em Windows (PowerShell, caminhos, fim de linha); testes criam papéis e banco em TypeScript, sem `psql`/`bash`
@@ -73,7 +82,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-72 testes automatizados (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+94 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
@@ -82,6 +91,7 @@ Restante da Fase 1:
 | `apps/api/test/worker.test.ts` | permissões (app só insere no outbox; worker sem DDL); 1 evento → 1 job; rollback não gera job; 3 relays em paralelo sem duplicar; tipo desconhecido adiado; e-mail com idempotência, escape de HTML, erros permanentes × temporários; ponta a ponta; manutenção |
 | `apps/api/test/account.test.ts` | verificação de e-mail obrigatória; redefinição sem revelar se o e-mail existe; exclusão de conta (login recente, único proprietário, anonimização completa); bootstrap de admin |
 | `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
+| `apps/api/test/organization-settings.test.ts` | leitura por função; edição pelo dono (normalização de CEP e vazios); auditoria sem valores; troca de endereço do link; 10 casos de validação; gerente/barbeiro 403; outra barbearia 404 |
 | `apps/api/test/api.test.ts` | cadastro/sessão; hash de senha; criação de barbearia com trial/outbox/auditoria; slug duplicado/reservado; 401/404 entre barbearias; vínculo desativado; contextos; guard de admin (sem 2FA, sessão antiga); rate limit de login |
 
 ## Riscos técnicos
@@ -123,6 +133,7 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da entrega 4 e **aprovação para encerrar a Fase 1**.
-2. Configurar o R2 e a chave `age` (infra/backup/README.md) e o Resend com `clashdata.pro`.
-3. Fase 2 — gestão das barbearias (serviços, equipe, horários), mediante aprovação.
+1. Revisão e merge do PR da Fase 2, entrega 1.
+2. Fase 2, entrega 2: serviços (preço, duração, intervalo após o atendimento — P-08).
+3. Fase 2, entregas 3 e 4: equipe (convites) e horários (funcionamento, jornadas, folgas).
+4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.

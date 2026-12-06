@@ -1,10 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { createOrganizationInput, organizationOutput } from "@barber/shared";
+import {
+  createOrganizationInput,
+  organizationDetailsOutput,
+  organizationOutput,
+  updateOrganizationInput,
+  type OrgRole,
+} from "@barber/shared";
 import type { AppDeps } from "../../app.js";
-import { requireActor, type Guards } from "../../auth/guards.js";
-import { createOrganization, getOrganization } from "./service.js";
+import { requireActor, requireTenant, type Guards } from "../../auth/guards.js";
+import { createOrganization, getOrganization, updateOrganization } from "./service.js";
 
 type Org = Awaited<ReturnType<typeof getOrganization>>;
 
@@ -17,6 +23,36 @@ function toOutput(org: Org) {
     status: org.status,
     isPublished: org.isPublished,
     createdAt: org.createdAt.toISOString(),
+  };
+}
+
+function toDetails(org: Org, myRole: OrgRole) {
+  return {
+    ...toOutput(org),
+    description: org.description,
+    phone: org.phone,
+    email: org.email,
+    addressLine: org.addressLine,
+    addressNumber: org.addressNumber,
+    addressComplement: org.addressComplement,
+    district: org.district,
+    city: org.city,
+    state: org.state,
+    postalCode: org.postalCode,
+    country: org.country,
+    bookingRules: {
+      bookingSlotIntervalMinutes: org.bookingSlotIntervalMinutes,
+      minBookingNoticeMinutes: org.minBookingNoticeMinutes,
+      maxBookingDaysAhead: org.maxBookingDaysAhead,
+      cancellationWindowMinutes: org.cancellationWindowMinutes,
+      autoConfirmAppointments: org.autoConfirmAppointments,
+    },
+    permissions: {
+      managersCanManageStaff: org.managersCanManageStaff,
+      barbersCanManageOwnAvailability: org.barbersCanManageOwnAvailability,
+      barbersCanBlockTime: org.barbersCanBlockTime,
+    },
+    myRole,
   };
 }
 
@@ -45,12 +81,32 @@ export function organizationsRoutes(deps: AppDeps, guards: Guards) {
       "/v1/orgs/:orgId",
       {
         onRequest: guards.requireOrgMember(),
-        schema: { params: z.object({ orgId: z.string() }), response: { 200: organizationOutput } },
+        schema: { params: z.object({ orgId: z.string() }), response: { 200: organizationDetailsOutput } },
       },
       async (request) => {
         const actor = requireActor(request);
-        const org = await getOrganization(deps.db, { orgId: request.params.orgId, userId: actor.userId });
-        return toOutput(org);
+        const tenant = requireTenant(request);
+        const org = await getOrganization(deps.db, { orgId: tenant.orgId, userId: actor.userId });
+        return toDetails(org, tenant.role);
+      },
+    );
+
+    /** Dados, regras de agendamento e permissões da equipe: exclusivo do proprietário. */
+    r.patch(
+      "/v1/orgs/:orgId",
+      {
+        onRequest: guards.requireOrgMember(["owner"]),
+        schema: {
+          params: z.object({ orgId: z.string() }),
+          body: updateOrganizationInput,
+          response: { 200: organizationDetailsOutput },
+        },
+      },
+      async (request) => {
+        const actor = requireActor(request);
+        const tenant = requireTenant(request);
+        const org = await updateOrganization(deps.db, { orgId: tenant.orgId, userId: actor.userId, input: request.body });
+        return toDetails(org, tenant.role);
       },
     );
   };

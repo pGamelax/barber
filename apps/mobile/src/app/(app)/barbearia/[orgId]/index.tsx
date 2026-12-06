@@ -1,4 +1,4 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import { Link, router, useLocalSearchParams } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useOrganization } from "@/features/organizations";
 import { Banner, Brand, Button, Card, colors, radius, Screen, space, Stack, Text, useIsWide } from "@/ui";
@@ -41,9 +41,29 @@ export default function OrganizationHome() {
             <Text variant="small">
               Página de agendamento: …/barbearia/{org.data.slug} · {org.data.isPublished ? "publicada" : "ainda não publicada"}
             </Text>
+            {org.data.addressLine ? (
+              <Text variant="small" testID="org-address">
+                {org.data.addressLine}
+                {org.data.addressNumber ? `, ${org.data.addressNumber}` : ""}
+                {org.data.district ? ` · ${org.data.district}` : ""}
+                {org.data.city ? ` · ${org.data.city}` : ""}
+                {org.data.state ? `/${org.data.state}` : ""}
+              </Text>
+            ) : null}
           </Stack>
 
           <View style={[styles.grid, wide && styles.gridWide]}>
+            <View style={[styles.cell, wide && styles.cellWide]}>
+              <Card
+                testID="go-settings"
+                accessibilityLabel="Dados e regras da barbearia"
+                onPress={() => router.push({ pathname: "/barbearia/[orgId]/configuracoes", params: { orgId: org.data.id } })}
+              >
+                <Text variant="eyebrow">{org.data.myRole === "owner" ? "Configurar" : "Consultar"}</Text>
+                <Text variant="title">Dados e regras</Text>
+                <Text variant="small">Contato, endereço, link de agendamento, regras e permissões da equipe.</Text>
+              </Card>
+            </View>
             {modules.map((m) => (
               <View key={m.title} style={[styles.cell, wide && styles.cellWide]}>
                 <Card>

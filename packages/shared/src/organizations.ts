@@ -47,3 +47,109 @@ export const userContextOutput = z.object({
   organizationSlug: z.string(),
   role: orgRoleSchema,
 });
+
+// ---------------------------------------------------------------- Fase 2: dados e regras da barbearia
+
+/** Fusos do Brasil (P-22: lançamento só no Brasil). A API aceita qualquer fuso IANA válido. */
+export const BR_TIMEZONES = [
+  { value: "America/Sao_Paulo", label: "Brasília (SP, RJ, MG, Sul, GO, DF, BA…)" },
+  { value: "America/Manaus", label: "Amazonas (Manaus)" },
+  { value: "America/Cuiaba", label: "Mato Grosso (Cuiabá)" },
+  { value: "America/Campo_Grande", label: "Mato Grosso do Sul" },
+  { value: "America/Porto_Velho", label: "Rondônia" },
+  { value: "America/Boa_Vista", label: "Roraima" },
+  { value: "America/Rio_Branco", label: "Acre" },
+  { value: "America/Belem", label: "Pará / Amapá (Belém)" },
+  { value: "America/Fortaleza", label: "Ceará, RN, PB, PI, MA" },
+  { value: "America/Recife", label: "Pernambuco" },
+  { value: "America/Maceio", label: "Alagoas / Sergipe" },
+  { value: "America/Araguaina", label: "Tocantins" },
+  { value: "America/Noronha", label: "Fernando de Noronha" },
+] as const;
+
+export const BR_STATES = [
+  "AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR",
+  "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
+] as const;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => (v === "" ? null : v))
+    .nullable();
+
+export const bookingRulesSchema = z.object({
+  /** Passo da grade de horários oferecidos ao cliente. */
+  bookingSlotIntervalMinutes: z.number().int().min(5).max(120).multipleOf(5),
+  /** Antecedência mínima para o cliente agendar (0 = a qualquer momento). Até 7 dias. */
+  minBookingNoticeMinutes: z.number().int().min(0).max(7 * 24 * 60),
+  /** Até quantos dias à frente o cliente pode agendar. */
+  maxBookingDaysAhead: z.number().int().min(1).max(365),
+  /** Até quanto tempo antes o cliente pode cancelar sozinho (0 = até a hora). Até 7 dias. */
+  cancellationWindowMinutes: z.number().int().min(0).max(7 * 24 * 60),
+  autoConfirmAppointments: z.boolean(),
+});
+
+/** Permissões configuráveis da equipe (P-19). */
+export const staffPermissionsSchema = z.object({
+  managersCanManageStaff: z.boolean(),
+  barbersCanManageOwnAvailability: z.boolean(),
+  barbersCanBlockTime: z.boolean(),
+});
+
+export const organizationProfileSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  slug: slugSchema,
+  description: optionalText(500),
+  phone: z
+    .string()
+    .regex(/^\+[1-9]\d{7,14}$/, "telefone no formato internacional, ex.: +5511999999999")
+    .nullable(),
+  email: z
+    .email("e-mail inválido")
+    .nullable()
+    .or(z.literal("").transform(() => null)),
+  timezone: z.string().min(3).max(64),
+  addressLine: optionalText(160),
+  addressNumber: optionalText(20),
+  addressComplement: optionalText(80),
+  district: optionalText(80),
+  city: optionalText(80),
+  state: z.enum(BR_STATES).nullable(),
+  postalCode: z
+    .string()
+    .transform((v) => v.replace(/\D/g, ""))
+    .pipe(z.string().regex(/^(\d{8})?$/, "CEP com 8 dígitos"))
+    .transform((v) => (v === "" ? null : v))
+    .nullable(),
+});
+
+/** PATCH: qualquer subconjunto dos campos editáveis, ao menos um. Campos desconhecidos são recusados. */
+export const updateOrganizationInput = organizationProfileSchema
+  .extend(bookingRulesSchema.shape)
+  .extend(staffPermissionsSchema.shape)
+  .partial()
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, "nada para alterar");
+export type UpdateOrganizationInput = z.infer<typeof updateOrganizationInput>;
+
+export const organizationDetailsOutput = organizationOutput.extend({
+  description: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  addressLine: z.string().nullable(),
+  addressNumber: z.string().nullable(),
+  addressComplement: z.string().nullable(),
+  district: z.string().nullable(),
+  city: z.string().nullable(),
+  state: z.string().nullable(),
+  postalCode: z.string().nullable(),
+  country: z.string(),
+  bookingRules: bookingRulesSchema,
+  permissions: staffPermissionsSchema,
+  /** Função de quem está pedindo; o app usa para mostrar só leitura. */
+  myRole: orgRoleSchema,
+});
+export type OrganizationDetailsOutput = z.infer<typeof organizationDetailsOutput>;

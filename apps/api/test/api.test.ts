@@ -75,6 +75,25 @@ describe("infraestrutura", () => {
     expect((await app.inject({ url: "/ready" })).json()).toEqual({ status: "ready" });
   });
 
+  it("CORS: navegador de origem confiável pode usar PATCH e DELETE; origem estranha não", async () => {
+    for (const method of ["PATCH", "DELETE", "POST"]) {
+      const res = await app.inject({
+        method: "OPTIONS",
+        url: "/v1/me",
+        headers: { origin: "http://localhost:3000", "access-control-request-method": method },
+      });
+      expect(res.statusCode).toBe(204);
+      expect(res.headers["access-control-allow-origin"]).toBe("http://localhost:3000");
+      expect(String(res.headers["access-control-allow-methods"])).toContain(method);
+    }
+    const evil = await app.inject({
+      method: "OPTIONS",
+      url: "/v1/me",
+      headers: { origin: "https://site-malicioso.dev", "access-control-request-method": "DELETE" },
+    });
+    expect(evil.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
   it("erros seguem o formato padrão com requestId", async () => {
     const res = await app.inject({ url: "/v1/me" });
     expect(res.statusCode).toBe(401);
