@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-06
-**Fase atual:** FASE 2 — Gestão das barbearias — **entregas 1 a 4 concluídas**; encerramento aguarda aprovação (itens adiados abaixo). Fase 1 encerrada em 2026-12-06.
+**Fase atual:** FASE 3 — Agenda e agendamento pelo link — **em andamento** (entrega 1 de 3). Fase 2 encerrada em 2026-12-06. Fase 1 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -11,6 +11,8 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | Fase 3, entrega 1: agenda na gestão — horários livres, agendamento manual, status (ADR-044) |
 | 2026-12-06 | Fase 2, entrega 4: horários — funcionamento, jornadas, folgas e bloqueios (ADR-042) |
 | 2026-12-06 | Desenvolvimento no celular: o app acha a API sozinho pelo IP do computador; fora de produção a API aceita origens da rede local |
 | 2026-12-06 | App atual passa a ser só de gestão; cliente agenda pela web e terá app próprio depois (ADR-040). Novo visual "Cadeira" com abas (ADR-041) |
@@ -27,6 +29,14 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 3 — entrega 1 (agenda na gestão)
+- [x] Motor de horários livres como função pura, com fuso e horário de verão (15 testes unitários, inclui Nova York e o horário de verão brasileiro de 2018)
+- [x] `appointment_services` com preço/duração do momento; RLS forçada, cliente lê os serviços dos próprios agendamentos
+- [x] API: agenda do dia por profissional (trabalho, trechos livres, folga do dia, atendimentos), horários livres por serviços, agendamento manual com cliente novo ou existente, mudança de status com permissões, busca de clientes
+- [x] Concorrência: 8 pedidos no mesmo horário → 1 sucesso e 7 × `409 SLOT_UNAVAILABLE`; horário que só encosta passa; cancelar libera
+- [x] App: aba Agenda (semana, dia, filtro por profissional, trechos livres tocáveis), detalhe com WhatsApp/ligar e ações, novo agendamento (serviços → quem faz → dia → horário → cliente); "Hoje" com o próximo atendimento, atendimentos e previsto do dia
+- [x] E2E: agendar, cancelar, reagendar pelo trecho livre com cliente que já veio
 
 ### Fase 2 — entrega 4 (horários)
 - [x] Banco: `business_hours`, `barber_availability`, `availability_exceptions` com RLS forçada, FKs compostas, passo de 5 min e **faixas sobrepostas recusadas pelo próprio banco** (aceite da fase)
@@ -124,7 +134,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-208 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+241 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
@@ -135,6 +145,8 @@ Restante da Fase 1:
 | `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
 | `apps/api/test/services.test.ts` | cadastro com padrões e posição; gerente cria, barbeiro só lê; nome repetido; 7 casos de validação; limites também no banco; edição auditada; desativar/reativar com nome ocupado; reordenação completa; isolamento (outra barbearia não lê, não edita nem reordena); reais ↔ centavos |
 | `apps/api/test/staff.test.ts` | profissional sem app com serviços; "eu também atendo" uma vez; troca de serviços (e recusa de serviço de outra barbearia); edição auditada; barbeiro sem acesso; gerente com e sem `managers_can_manage_staff` (nunca mexe em gerentes nem no dono); dono promove/rebaixa/desativa e o perfil sai da agenda; convite com hash, e-mail e link; aceite exige e-mail confirmado e igual; uso único; vencido (410) e reenvio; revogar; já membro; isolamento entre barbearias |
+| `apps/api/test/slots.test.ts` | fuso (UTC−3, horário de verão em Nova York e no Brasil de 2018), interseção/subtração, grade alinhada ao relógio, ocupação com intervalo, jornada ∩ funcionamento, folgas, antecedência e horizonte |
+| `apps/api/test/agenda.test.ts` | horários livres (grade, sequência de serviços, quem faz o serviço, jornada e folga); agendamento manual com snapshot e auditoria; sobreposição 409 e adjacente ok; concorrência 1 de 8; fora do horário/passado 400; cliente existente e de outra barbearia; preço do momento; validações; status (antes do início, cancelar libera, cancelado não volta); barbeiro só o próprio; gerente; busca; isolamento |
 | `apps/api/test/schedule.test.ts` | funcionamento com almoço e leitura ordenada; 5 casos de recusa sem perder o salvo; 24:00 e faixas que encostam; jornada dentro/fora do funcionamento e "segue a barbearia"; gerente altera tudo; barbeiro só o próprio, por opção (horário, folga, bloqueio), nunca a barbearia nem colegas; fechamento de dias inteiros e bloqueio convertidos no fuso (UTC−3); lista só futuras; 5 validações; auditoria; isolamento |
 | `apps/api/test/dev-origins.test.ts` | origens da rede local aceitas só fora de produção (CORS e Better Auth) |
 | `apps/api/test/cep.test.ts` | provedor principal, reserva quando cai ou não conhece o CEP, inexistente, os dois fora do ar (sem cache do erro), resposta inesperada, cache de 24 h, login obrigatório, 400/404/503, limite de 30/min |
@@ -182,7 +194,8 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da entrega 4 (horários).
-2. Aprovação para encerrar a Fase 2 com os adiamentos: **logo e fotos** (quando o R2 estiver configurado, P-28/P-30), **localização no mapa** (marketplace, P-09), **limite de profissionais por plano** (com os planos, P-11).
-3. Fase 3: agenda e página web de agendamento do cliente (link próprio), usando os horários desta entrega.
+1. Revisão e merge do PR da Fase 3, entrega 1 (agenda).
+2. Fase 3, entrega 2: app do cliente (`apps/cliente`, Expo web + celular) — página da barbearia, agendar, "Meus horários", cancelamento na janela, `Idempotency-Key`; pacote visual compartilhado.
+3. Fase 3, entrega 3: publicar a página, prévia do link, e-mails de confirmação/cancelamento, aba Clientes.
+4. Responsável pelo produto: configurar o "Entrar com Google" (OAuth) quando quiser a opção C.
 4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.

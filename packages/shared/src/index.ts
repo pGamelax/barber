@@ -3,3 +3,4 @@ export * from "./organizations.js";
 export * from "./services.js";
 export * from "./team.js";
 export * from "./schedule.js";
+export * from "./agenda.js";
