@@ -304,3 +304,65 @@ describe("isolamento entre barbearias", () => {
     expect(theirs.members).toHaveLength(1);
   });
 });
+
+describe("foto do profissional (ADR-046)", () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(300, 7)]);
+  const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 9)]);
+  const put = (cookie: string, barberId: string, contentType: string, bytes: Buffer, org = orgId) =>
+    app.inject({ method: "PUT", url: url(`/barbers/${barberId}/photo`, org), headers: { cookie }, payload: { contentType, data: bytes.toString("base64") } });
+  const media = (id: string) => app.inject({ url: `/v1/media/${id}` });
+
+  it("dono envia; a imagem sai pública, com cache longo; trocar apaga a anterior; remover volta às iniciais", async () => {
+    const id = (await call("POST", url("/barbers"), owner.cookie, { displayName: "Com Foto" })).json().id;
+    const res = await put(owner.cookie, id, "image/png", png);
+    expect(res.statusCode, res.body).toBe(200);
+    const first = res.json().photoId;
+    const img = await media(first);
+    expect(img.statusCode).toBe(200);
+    expect(img.headers["content-type"]).toBe("image/png");
+    expect(img.headers["cache-control"]).toContain("immutable");
+    expect(img.headers["x-content-type-options"]).toBe("nosniff");
+    // Os apps (outro endereço) precisam conseguir exibir a imagem.
+    expect(img.headers["cross-origin-resource-policy"]).toBe("cross-origin");
+    expect(img.rawPayload.equals(png)).toBe(true);
+    expect((await team(owner.cookie)).barbers.find((b: { id: string }) => b.id === id).photoId).toBe(first);
+
+    const second = (await put(owner.cookie, id, "image/jpeg", jpg)).json().photoId;
+    expect(second).not.toBe(first);
+    expect((await media(first)).statusCode).toBe(404);
+    expect((await media(second)).headers["content-type"]).toBe("image/jpeg");
+
+    expect((await app.inject({ method: "DELETE", url: url(`/barbers/${id}/photo`), headers: { cookie: owner.cookie } })).statusCode).toBe(204);
+    expect((await team(owner.cookie)).barbers.find((b: { id: string }) => b.id === id).photoId).toBeNull();
+    expect((await media(second)).statusCode).toBe(404);
+    const { rows } = await su.query(`select action from audit_logs where entity_id = $1 and action like 'barber.photo%' order by created_at`, [id]);
+    expect(rows.map((r) => r.action)).toEqual(["barber.photo", "barber.photo", "barber.photo_remove"]);
+  });
+
+  it("recusa conteúdo que não é a imagem declarada, texto disfarçado e arquivo grande", async () => {
+    const id = (await call("POST", url("/barbers"), owner.cookie, { displayName: "Sem Foto" })).json().id;
+    expect((await put(owner.cookie, id, "image/jpeg", png)).statusCode).toBe(400);
+    expect((await put(owner.cookie, id, "image/png", Buffer.from("<svg onload=alert(1)>".repeat(20)))).statusCode).toBe(400);
+    expect((await put(owner.cookie, id, "image/png", Buffer.concat([png, Buffer.alloc(410_000)]))).statusCode).toBe(400);
+    expect((await team(owner.cookie)).barbers.find((b: { id: string }) => b.id === id).photoId).toBeNull();
+  });
+
+  it("o próprio barbeiro troca a dele, nunca a de colegas; gerente sem a opção não troca a de outros", async () => {
+    await setManagersCanManageStaff(false);
+    const b = await member("barber");
+    const { rows } = await su.query(`insert into barbers (organization_id, user_id, display_name) values ($1, $2, 'Barbeiro Foto') returning id`, [orgId, b.userId]);
+    const colleague = (await call("POST", url("/barbers"), owner.cookie, { displayName: "Colega" })).json().id;
+    expect((await put(b.cookie, rows[0].id, "image/png", png)).statusCode).toBe(200);
+    expect((await put(b.cookie, colleague, "image/png", png)).statusCode).toBe(403);
+    const m = await member("manager");
+    expect((await put(m.cookie, colleague, "image/png", png)).statusCode).toBe(403);
+  });
+
+  it("outra barbearia não troca a foto dos profissionais daqui", async () => {
+    const id = (await call("POST", url("/barbers"), owner.cookie, { displayName: "Protegido" })).json().id;
+    const other = await signUp(app);
+    const otherOrg = (await createOrg(app, other.cookie)).id;
+    expect((await put(other.cookie, id, "image/png", png, otherOrg)).statusCode).toBe(404);
+    expect((await app.inject({ url: `/v1/media/00000000-0000-4000-8000-000000000000` })).statusCode).toBe(404);
+  });
+});

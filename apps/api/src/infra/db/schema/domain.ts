@@ -30,6 +30,7 @@ import {
 import { users } from "./auth.js";
 
 const citext = customType<{ data: string }>({ dataType: () => "citext" });
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
 const createdAt = timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = timestamp("updated_at", { withTimezone: true })
@@ -146,6 +147,8 @@ export const barbers = pgTable(
     bio: text("bio"),
     isActive: boolean("is_active").notNull().default(true),
     acceptsOnlineBooking: boolean("accepts_online_booking").notNull().default(true),
+    /** Foto (media_files.id); nula = iniciais. */
+    photoMediaId: uuid("photo_media_id"),
     createdAt,
     updatedAt,
   },
@@ -511,5 +514,27 @@ export const bookingIdempotency = pgTable(
     primaryKey({ name: "booking_idempotency_pkey", columns: [t.organizationId, t.userId, t.key] }),
     foreignKey({ name: "booking_idempotency_appointment_fk", columns: [t.appointmentId, t.organizationId], foreignColumns: [appointments.id, appointments.organizationId] }),
     check("booking_idempotency_key", sql`char_length(${t.key}) between 8 and 128`),
+  ],
+);
+
+/**
+ * Imagens pequenas (fotos de profissionais), guardadas no próprio banco enquanto o R2 não
+ * está configurado (ADR-046). O app reduz para 512 px antes de enviar; a API limita o tamanho.
+ */
+export const mediaFiles = pgTable(
+  "media_files",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id").notNull().references(() => organizations.id),
+    contentType: text("content_type").notNull(),
+    bytes: bytea("bytes").notNull(),
+    sha256: text("sha256").notNull(),
+    createdBy: uuid("created_by").notNull().references(() => users.id),
+    createdAt,
+  },
+  (t) => [
+    check("media_files_type", sql`${t.contentType} in ('image/jpeg', 'image/png', 'image/webp')`),
+    check("media_files_size", sql`octet_length(${t.bytes}) between 100 and 400000`),
+    index("media_files_org_idx").on(t.organizationId),
   ],
 );

@@ -12,6 +12,7 @@
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | Foto dos profissionais e campos acima do teclado no celular (ADR-046) |
 | 2026-12-06 | Fase 3, entrega 2b: app do cliente (`apps/cliente`, Expo web + celular) e pacote visual `@barber/ui` |
 | 2026-12-06 | Fase 3, entrega 2a: API do agendamento pelo cliente — página pública, horários, agendar com idempotência, meus horários, cancelamento (ADR-045) |
 | 2026-12-06 | Fase 3, entrega 1: agenda na gestão — horários livres, agendamento manual, status (ADR-044) |
@@ -31,6 +32,13 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Foto dos profissionais e teclado (pedido antes da entrega 3)
+- [x] Foto do profissional: escolher, recortar quadrada e reduzir no app; trocar e remover; o próprio profissional troca a dele ("Mais → Minha foto")
+- [x] Foto na equipe, na agenda, nos horários e na página de agendamento do cliente (iniciais quando não há foto)
+- [x] API confere o tipo real da imagem e o tamanho; imagem pública por id aleatório com cache longo
+- [x] Celular: ao tocar num campo, a tela rola para ele ficar acima do teclado (os dois apps)
+- [x] E2E envia uma foto de verdade e confere que ela carrega no app de gestão e no do cliente
 
 ### Fase 3 — entrega 2b (app do cliente)
 - [x] `packages/ui` (`@barber/ui`): tema e componentes compartilhados pelos dois apps
@@ -150,7 +158,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-259 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+265 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|

@@ -44,6 +44,7 @@ export const agendaOutput = z.object({
     z.object({
       id: z.uuid(),
       displayName: z.string(),
+      photoId: z.uuid().nullable(),
       isMe: z.boolean(),
       /** Horário de trabalho no dia (já sem folgas e bloqueios). Vazio = não atende. */
       working: z.array(clock),

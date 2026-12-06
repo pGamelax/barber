@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { useSchedule } from "@/features/schedule";
 import { View } from "react-native";
 import { useOrganization } from "@/features/organizations";
 import { useSignOut } from "@/features/session";
@@ -11,6 +12,8 @@ export default function More() {
   const owner = org.data?.myRole === "owner";
   const barber = org.data?.myRole === "barber";
   const signOut = useSignOut();
+  const schedule = useSchedule(orgId);
+  const me = schedule.data?.barbers.find((b) => b.isMe);
   const go = (p: string) => router.push(`/barbearia/${orgId}/mais${p}` as never);
 
   return (
@@ -49,6 +52,9 @@ export default function More() {
           Você
         </Text>
         <View style={{ borderRadius: radius.lg, overflow: "hidden", gap: 1 }}>
+          {me ? (
+            <MenuRow testID="go-my-photo" icon="user" title="Minha foto" hint="A foto que aparece na agenda e para os clientes" onPress={() => go("/perfil")} />
+          ) : null}
           <MenuRow testID="go-account" icon="user" title="Minha conta" hint="Nome, e-mail, senha e exclusão da conta" onPress={() => router.push("/conta")} />
           <MenuRow testID="go-switch" icon="store" title="Trocar de barbearia" hint="Outra barbearia ou cadastrar uma nova" onPress={() => router.push("/barbearias")} />
           <MenuRow testID="signout" icon="logout" title="Sair" danger onPress={() => void signOut()} />

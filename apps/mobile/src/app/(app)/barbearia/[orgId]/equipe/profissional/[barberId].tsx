@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { BarberPhoto } from "@/features/BarberPhoto";
 import { goBack } from "@/features/session";
 import { BarberForm } from "@/features/BarberForm";
 import { useSetBarberServices, useTeam, useUpdateBarber } from "@/features/team";
@@ -16,6 +17,7 @@ export default function EditBarber() {
       <ScreenHeader title={"Editar profissional"} onBack={() => goBack(`/barbearia/${orgId}/equipe`)} backLabel="Cancelar" />
       {team.isPending ? <Text>Carregando…</Text> : null}
       {team.isError || (team.data && !barber) ? <Banner tone="error">Profissional não encontrado.</Banner> : null}
+      {barber ? <BarberPhoto orgId={orgId} barberId={barber.id} name={barber.displayName} photoId={barber.photoId} /> : null}
       {barber ? (
         <BarberForm
           orgId={orgId}

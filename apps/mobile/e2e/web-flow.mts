@@ -254,6 +254,31 @@ try {
   if ((await (await byTestId(page, `barber-status-${pro}`)).textContent()) !== "Sem app") throw new Error("profissional sem app");
   step("profissional sem app cadastrado com seus serviços");
 
+  // Foto do profissional: escolhe um arquivo (600×400), o app corta quadrado e reduz antes de enviar.
+  await (await byTestId(page, `edit-${pro}`)).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), (await byTestId(page, "photo-pick")).click()]);
+  await chooser.setFiles(new URL("./fixtures/profissional.png", import.meta.url).pathname);
+  await page.getByRole("img", { name: `Foto de ${pro}` }).filter({ visible: true }).first().waitFor({ timeout: 15_000 });
+  const sent = await (async () => {
+    const db = new pg.Client({ connectionString: DB });
+    await db.connect();
+    try {
+      const { rows } = await db.query(
+        `select m.content_type, octet_length(m.bytes) n from barbers b join media_files m on m.id = b.photo_media_id where b.display_name = $1 order by m.created_at desc limit 1`,
+        [pro],
+      );
+      return rows[0] as { content_type: string; n: number } | undefined;
+    } finally {
+      await db.end();
+    }
+  })();
+  if (!sent || sent.content_type !== "image/jpeg" || sent.n > 60_000) throw new Error(`foto enviada: ${JSON.stringify(sent)}`);
+  await tab(page, "equipe");
+  await page.getByRole("img", { name: `Foto de ${pro}` }).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  // A imagem precisa carregar de verdade (cabeçalhos de segurança podem bloqueá-la).
+  await page.waitForFunction(() => [...document.querySelectorAll("img")].some((i) => i.src.includes("/v1/media/") && i.complete && i.naturalWidth > 0), null, { timeout: 10_000 });
+  step(`foto do profissional: escolhida, recortada e reduzida no app (${Math.round(sent.n / 1024)} KB JPEG), aparece na equipe`);
+
   const guest = { name: "Marcos Lima", email: `marcos.${stamp}@teste.dev`, password: "senha-forte-456" };
   await (await byTestId(page, `invite-${pro}`)).click();
   if ((await (await byTestId(page, "i-name")).inputValue()) !== pro) throw new Error("convite sem o nome do profissional");
@@ -435,6 +460,9 @@ try {
   await page3.goto(`${CLIENT}/b/${slug}`);
   if ((await (await byTestId(page3, "org-name")).textContent()) !== shopName) throw new Error("página pública sem o nome");
   await (await byTestId(page3, "svc-Barba")).click();
+  // Dentro da opção (role radio) a imagem não é exposta como "img"; procura pelo elemento.
+  await page3.locator(`[data-testid="barber-${pro}"] img`).first().waitFor({ state: "attached", timeout: 10_000 });
+  await page3.waitForFunction(() => [...document.querySelectorAll("img")].some((i) => i.src.includes("/v1/media/") && i.complete && i.naturalWidth > 0), null, { timeout: 10_000 });
   await (await byTestId(page3, "barber-any")).click();
   await (await byTestId(page3, `day-${wed}`)).click();
   await (await byTestId(page3, "slot-11:00")).click();

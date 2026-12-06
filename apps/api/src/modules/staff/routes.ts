@@ -6,6 +6,7 @@ import {
   setBarberServicesInput,
   teamOutput,
   updateBarberInput,
+  uploadPhotoInput,
   updateMemberInput,
 } from "@barber/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -17,7 +18,10 @@ import {
   acceptInvitation,
   createBarber,
   createInvitation,
+  getMedia,
   getTeam,
+  removeBarberPhoto,
+  setBarberPhoto,
   previewInvitation,
   revokeInvitation,
   setBarberServices,
@@ -62,6 +66,46 @@ export function staffRoutes(deps: AppDeps, guards: Guards) {
       async (req, reply) => {
         await setBarberServices(deps.db, ctx(req), (req.params as { barberId: string }).barberId, req.body.serviceIds);
         return reply.status(204).send();
+      },
+    );
+
+    // Foto: dono/gerente (mesma regra de editar o perfil) ou o próprio profissional.
+    r.put(
+      "/v1/orgs/:orgId/barbers/:barberId/photo",
+      {
+        onRequest: guards.requireOrgMember(),
+        bodyLimit: 600 * 1024,
+        config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+        schema: { params: withId("barberId"), body: uploadPhotoInput, response: { 200: z.object({ photoId: z.uuid() }) } },
+      },
+      async (req) => ({ photoId: await setBarberPhoto(deps.db, ctx(req), (req.params as { barberId: string }).barberId, req.body) }),
+    );
+
+    r.delete(
+      "/v1/orgs/:orgId/barbers/:barberId/photo",
+      { onRequest: guards.requireOrgMember(), schema: { params: withId("barberId") } },
+      async (req, reply) => {
+        await removeBarberPhoto(deps.db, ctx(req), (req.params as { barberId: string }).barberId);
+        return reply.status(204).send();
+      },
+    );
+
+    // Imagem pública (id aleatório, trocado a cada foto): cache longo no navegador e no app.
+    r.get(
+      "/v1/media/:id",
+      { config: { rateLimit: { max: 300, timeWindow: "1 minute" } }, schema: { params: z.object({ id: z.uuid() }) } },
+      async (req, reply) => {
+        const m = await getMedia(deps.db, req.params.id);
+        if (!m) return reply.status(404).send({ error: { code: "NOT_FOUND", message: "Imagem não encontrada", requestId: req.id } });
+        return reply
+          .header("Content-Type", m.content_type)
+          .header("Cache-Control", "public, max-age=31536000, immutable")
+          .header("ETag", `"${m.sha256}"`)
+          .header("X-Content-Type-Options", "nosniff")
+          // Exibida pelos apps e pela página pública, que ficam em outros endereços.
+          .header("Cross-Origin-Resource-Policy", "cross-origin")
+          .header("Content-Security-Policy", "default-src 'none'")
+          .send(m.bytes);
       },
     );
 

@@ -72,7 +72,7 @@ export async function getPublicOrganization(db: Database, slug: string): Promise
       businessHours: bh.map((r) => ({ weekday: r.weekday, start: t5(r.opensAt), end: t5(r.closesAt) })),
       services: svc.map((s) => ({ id: s.id, name: s.name, description: s.description, durationMinutes: s.durationMinutes, priceCents: s.priceCents })),
       barbers: bs
-        .map((b) => ({ id: b.id, displayName: b.displayName, bio: b.bio, serviceIds: links.filter((l) => l.barberId === b.id && activeSvc.has(l.serviceId)).map((l) => l.serviceId) }))
+        .map((b) => ({ id: b.id, displayName: b.displayName, bio: b.bio, photoId: b.photoMediaId, serviceIds: links.filter((l) => l.barberId === b.id && activeSvc.has(l.serviceId)).map((l) => l.serviceId) }))
         .filter((b) => b.serviceIds.length > 0),
       rules: {
         maxBookingDaysAhead: o.maxBookingDaysAhead,

@@ -22,3 +22,6 @@ const envIsLocal = !fromEnv || /\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(fromE
 
 export const API_URL = (__DEV__ && envIsLocal ? devApiUrl() : (fromEnv ?? "http://localhost:3333")).replace(/\/$/, "");
 export const APP_SCHEME = "barber";
+
+/** Endereço da foto de um profissional (GET /v1/media/:id, ADR-046). */
+export const photoUrl = (id: string | null | undefined) => (id ? `${API_URL}/v1/media/${id}` : null);

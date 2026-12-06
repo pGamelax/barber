@@ -12,7 +12,8 @@
     "react": "*",
     "react-native": "*",
     "react-native-safe-area-context": "*",
-    "react-native-svg": "*"
+    "react-native-svg": "*",
+    "react-native-keyboard-controller": "*"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",

@@ -69,6 +69,8 @@ export const teamBarberOutput = z.object({
   acceptsOnlineBooking: z.boolean(),
   /** Tem conta no app (ligada a um usuário)? */
   hasAccount: z.boolean(),
+  /** Foto (GET /v1/media/:id); nula = iniciais. */
+  photoId: z.uuid().nullable(),
   serviceIds: z.array(z.uuid()),
 });
 
@@ -105,3 +107,14 @@ export const invitationPreviewOutput = z.object({
   status: z.enum(["pending", "expired", "accepted", "revoked"]),
 });
 export type InvitationPreview = z.infer<typeof invitationPreviewOutput>;
+
+/** Foto do profissional (ADR-046): imagem já reduzida pelo app, em base64. */
+export const PHOTO_MAX_BYTES = 400_000;
+export const uploadPhotoInput = z
+  .object({
+    contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+    /** Base64 sem o prefixo "data:". */
+    data: z.string().min(100).max(Math.ceil((PHOTO_MAX_BYTES * 4) / 3) + 8),
+  })
+  .strict();
+export type UploadPhotoInput = z.infer<typeof uploadPhotoInput>;

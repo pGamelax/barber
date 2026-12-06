@@ -91,6 +91,7 @@ export async function seedOrg(
      values ($1, $2, $3, 0, 'Corte', 30, 0, 5000)`,
     [appt.rows[0].id, orgId, serviceId],
   );
+  await su.query(`insert into media_files (organization_id, content_type, bytes, sha256, created_by) values ($1, 'image/png', decode(repeat('00', 200), 'hex'), 'x', $2)`, [orgId, ownerId]);
   await su.query(`insert into booking_idempotency (organization_id, user_id, key, appointment_id) values ($1, $2, $3, $4)`, [
     orgId,
     ownerId,

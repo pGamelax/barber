@@ -21,7 +21,7 @@ export const publicOrganizationOutput = z.object({
   timezone: z.string(),
   businessHours: z.array(weekRange),
   services: z.array(z.object({ id: z.uuid(), name: z.string(), description: z.string().nullable(), durationMinutes: z.number(), priceCents: z.number() })),
-  barbers: z.array(z.object({ id: z.uuid(), displayName: z.string(), bio: z.string().nullable(), serviceIds: z.array(z.uuid()) })),
+  barbers: z.array(z.object({ id: z.uuid(), displayName: z.string(), bio: z.string().nullable(), photoId: z.uuid().nullable(), serviceIds: z.array(z.uuid()) })),
   rules: z.object({ maxBookingDaysAhead: z.number(), cancellationWindowMinutes: z.number(), autoConfirmAppointments: z.boolean() }),
 });
 export type PublicOrganization = z.infer<typeof publicOrganizationOutput>;

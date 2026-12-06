@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors, fonts, radius, space } from "./theme";
 import { Text } from "./Text";
@@ -189,8 +189,11 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
-export function Avatar({ name, size = 48, tone = "cream" }: { name: string; size?: number; tone?: "cream" | "muted" }) {
+export function Avatar({ name, size = 48, tone = "cream", uri }: { name: string; size?: number; tone?: "cream" | "muted"; uri?: string | null }) {
   const cream = tone === "cream";
+  if (uri) {
+    return <Image source={{ uri }} accessibilityLabel={`Foto de ${name}`} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surfaceRaised }} />;
+  }
   return (
     <View
       aria-hidden

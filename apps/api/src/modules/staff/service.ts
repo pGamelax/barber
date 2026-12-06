@@ -3,6 +3,8 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   ErrorCode,
   INVITE_TTL_DAYS,
+  PHOTO_MAX_BYTES,
+  type UploadPhotoInput,
   type CreateBarberInput,
   type CreateInvitationInput,
   type InvitationPreview,
@@ -17,6 +19,7 @@ import {
   auditLogs,
   barberServices,
   barbers,
+  mediaFiles,
   organizationInvitations,
   organizationMembers,
   organizations,
@@ -136,6 +139,7 @@ export async function getTeam(db: Database, ctx: Ctx): Promise<TeamOutput> {
         isActive: b.isActive,
         acceptsOnlineBooking: b.acceptsOnlineBooking,
         hasAccount: !!b.userId,
+        photoId: b.photoMediaId,
         serviceIds: links.filter((l) => l.barberId === b.id).map((l) => l.serviceId),
       })),
       invitations: invites.map((i) => ({
@@ -354,4 +358,62 @@ export async function acceptInvitation(db: Database, userId: string, token: stri
     tx.execute<{ org: string }>(sql`select app.accept_invitation(${hashToken(token)}) as org`),
   );
   return res.rows[0]!.org;
+}
+
+// ---------------------------------------------------------------- foto (ADR-046)
+
+/** O conteúdo é mesmo uma imagem do tipo declarado? (não confia na extensão nem no cabeçalho) */
+function sniff(bytes: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+  if (bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (bytes.length > 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+/** Quem edita o perfil — ou o próprio profissional — troca a foto. */
+async function assertCanChangePhoto(tx: Tx, ctx: Ctx, barber: { userId: string | null }) {
+  if (barber.userId && barber.userId === ctx.userId) return;
+  await assertCanEditBarber(tx, ctx, barber);
+}
+
+export async function setBarberPhoto(db: Database, ctx: Ctx, barberId: string, input: UploadPhotoInput) {
+  const bytes = Buffer.from(input.data, "base64");
+  if (bytes.length < 100 || bytes.length > PHOTO_MAX_BYTES) {
+    throw new AppError(ErrorCode.VALIDATION_ERROR, 400, "A foto precisa ter até 400 KB");
+  }
+  const kind = sniff(bytes);
+  if (!kind || kind !== input.contentType) throw new AppError(ErrorCode.VALIDATION_ERROR, 400, "Envie uma imagem JPG, PNG ou WebP");
+  return withDbContext(db, { scope: "tenant", orgId: ctx.orgId, userId: ctx.userId }, async (tx) => {
+    const [b] = await tx.select().from(barbers).where(eq(barbers.id, barberId)).for("no key update");
+    if (!b) throw errors.notFound("Profissional não encontrado");
+    await assertCanChangePhoto(tx, ctx, b);
+    const [m] = await tx
+      .insert(mediaFiles)
+      .values({ organizationId: ctx.orgId, contentType: kind, bytes, sha256: createHash("sha256").update(bytes).digest("hex"), createdBy: ctx.userId })
+      .returning({ id: mediaFiles.id });
+    await tx.update(barbers).set({ photoMediaId: m!.id, updatedAt: new Date() }).where(eq(barbers.id, barberId));
+    if (b.photoMediaId) await tx.delete(mediaFiles).where(eq(mediaFiles.id, b.photoMediaId));
+    await audit(tx, ctx, "barber.photo", "barber", barberId, { bytes: bytes.length, type: kind });
+    return m!.id;
+  });
+}
+
+export async function removeBarberPhoto(db: Database, ctx: Ctx, barberId: string) {
+  return withDbContext(db, { scope: "tenant", orgId: ctx.orgId, userId: ctx.userId }, async (tx) => {
+    const [b] = await tx.select().from(barbers).where(eq(barbers.id, barberId)).for("no key update");
+    if (!b) throw errors.notFound("Profissional não encontrado");
+    await assertCanChangePhoto(tx, ctx, b);
+    if (!b.photoMediaId) return;
+    await tx.update(barbers).set({ photoMediaId: null, updatedAt: new Date() }).where(eq(barbers.id, barberId));
+    await tx.delete(mediaFiles).where(eq(mediaFiles.id, b.photoMediaId));
+    await audit(tx, ctx, "barber.photo_remove", "barber", barberId);
+  });
+}
+
+/** Imagem por id (público: o id é aleatório e muda a cada foto). */
+export async function getMedia(db: Database, id: string) {
+  const res = await withDbContext(db, { scope: "public" }, (tx) =>
+    tx.execute<{ content_type: string; bytes: Buffer; sha256: string }>(sql`select * from app.media_get(${id})`),
+  );
+  return res.rows[0] ?? null;
 }

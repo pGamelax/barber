@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { KeyboardScroll } from "./KeyboardScroll";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors, fonts, radius, space, WIDE_BREAKPOINT } from "./theme";
 import { Text } from "./Text";
@@ -15,9 +16,9 @@ export function Screen({ children, width = "narrow" }: { children: ReactNode; wi
   const tabInset = useContext(TabBarInsetContext);
   return (
     <SafeAreaView style={styles.safe} edges={tabInset ? ["top"] : ["top", "bottom"]}>
-      <ScrollView contentContainerStyle={[styles.scroll, tabInset ? { paddingBottom: tabInset + space.xl } : null]} keyboardShouldPersistTaps="handled">
+      <KeyboardScroll contentContainerStyle={[styles.scroll, tabInset ? { paddingBottom: tabInset + space.xl } : null]}>
         <View style={[styles.content, { maxWidth: width === "narrow" ? 440 : 1120 }]}>{children}</View>
-      </ScrollView>
+      </KeyboardScroll>
     </SafeAreaView>
   );
 }
