@@ -40,7 +40,7 @@ export default function SignUp() {
       <Brand />
       <Stack gap={8}>
         <Text variant="display">Criar conta</Text>
-        <Text>Uma conta só serve para agendar e para gerenciar sua barbearia.</Text>
+        <Text>Para donos, gerentes e barbeiros. Recebeu um convite? Use o mesmo e-mail do convite.</Text>
       </Stack>
       {errors.form ? <Banner tone="error" testID="signup-error">{errors.form}</Banner> : null}
       <Stack>

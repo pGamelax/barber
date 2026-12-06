@@ -11,6 +11,7 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | App atual passa a ser só de gestão; cliente agenda pela web e terá app próprio depois (ADR-040). Novo visual "Cadeira" com abas (ADR-041) |
 | 2026-12-06 | Fase 2, entrega 3: equipe — convites por e-mail, profissionais sem app, serviços de cada profissional, funções (ADR-039) |
 | 2026-12-06 | Reservas em fila por barbeiro: corrige impasses entre reservas simultâneas (ADR-038) |
 | 2026-12-06 | Tema escuro 60-30-10 no app, no painel admin e nos e-mails (ADR-037) |
@@ -24,6 +25,15 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Reformulação do app de gestão (antes da entrega 4)
+- [x] Decisões: um app para a gestão e outro (futuro) para o cliente (ADR-040); direção visual B "Cadeira" escolhida entre duas desenhadas (ADR-041)
+- [x] Abas da barbearia: Hoje · Agenda · Clientes · Equipe · Mais (barbeiro sem Clientes/Equipe); pílula flutuante no celular, menu lateral no computador
+- [x] O app abre direto na última barbearia usada; troca de barbearia pelo topo ou por "Mais"; área "Agendar um horário" removida do app de gestão
+- [x] "Hoje": passo a passo para deixar a barbearia pronta e números reais do cadastro (a agenda entra na Fase 3); Agenda e Clientes como "em breve"
+- [x] Serviços em cartões com modo "Ordenar" e botão flutuante; Equipe em Profissionais / Acesso / Convites; Serviços, Dados e regras e Conta em "Mais"
+- [x] Títulos em Space Grotesk (`expo-font`, `@expo-google-fonts/space-grotesk`) e ícones próprios em `react-native-svg`
+- [x] E2E atualizado para a nova navegação (abas, "Mais", troca de barbearia, celular e computador)
 
 ### Fase 2 — entrega 3 (equipe)
 - [x] Banco: `barber_services` (serviços de cada profissional) e `organization_invitations`, ambas com RLS forçada, FKs compostas e testes de isolamento
@@ -161,6 +171,6 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Próximas tarefas
 
-1. Revisão e merge do PR da Fase 2, entrega 3.
+1. Revisão e merge do PR da reformulação visual.
 2. Fase 2, entrega 4: horários (funcionamento, jornadas, folgas, bloqueios; permissões `barbers_can_manage_own_availability` e `barbers_can_block_time`).
 4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.

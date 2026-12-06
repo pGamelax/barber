@@ -1,8 +1,8 @@
-import { Link, router, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { goBack } from "@/features/session";
 import { BarberForm } from "@/features/BarberForm";
 import { useSetBarberServices, useTeam, useUpdateBarber } from "@/features/team";
-import { Banner, Brand, Button, Screen, Text } from "@/ui";
+import { Banner, Screen, ScreenHeader, Text } from "@/ui";
 
 export default function EditBarber() {
   const { orgId, barberId } = useLocalSearchParams<{ orgId: string; barberId: string }>();
@@ -13,13 +13,7 @@ export default function EditBarber() {
 
   return (
     <Screen>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Brand />
-        <Link href={{ pathname: "/barbearia/[orgId]/equipe", params: { orgId } }} asChild>
-          <Button variant="ghost" label="Cancelar" />
-        </Link>
-      </View>
-      <Text variant="display">Editar profissional</Text>
+      <ScreenHeader title={"Editar profissional"} onBack={() => goBack(`/barbearia/${orgId}/equipe`)} backLabel="Cancelar" />
       {team.isPending ? <Text>Carregando…</Text> : null}
       {team.isError || (team.data && !barber) ? <Banner tone="error">Profissional não encontrado.</Banner> : null}
       {barber ? (
@@ -36,7 +30,7 @@ export default function EditBarber() {
             if (Object.keys(changed).length) await update.mutateAsync({ id: barber.id, input: changed });
             const before = [...barber.serviceIds].sort().join();
             if ([...v.serviceIds].sort().join() !== before) await setServices.mutateAsync({ id: barber.id, serviceIds: v.serviceIds });
-            router.replace({ pathname: "/barbearia/[orgId]/equipe", params: { orgId } });
+            router.dismissTo(`/barbearia/${orgId}/equipe` as never);
           }}
         />
       ) : null}

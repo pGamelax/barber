@@ -8,7 +8,7 @@ export function Section({ title, description, children, testID }: { title: strin
   return (
     <View style={styles.section} testID={testID}>
       <View style={{ gap: 2 }}>
-        <Text variant="title" style={{ fontSize: 19, lineHeight: 24 }}>
+        <Text variant="title" style={{ fontSize: 18, lineHeight: 24 }}>
           {title}
         </Text>
         {description ? <Text variant="small">{description}</Text> : null}
@@ -229,9 +229,7 @@ const styles = StyleSheet.create({
   section: {
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: space.xl,
+    padding: space.xl - 4,
     gap: space.xl,
   },
   toggleRow: { flexDirection: "row", alignItems: "center", gap: space.lg },

@@ -36,16 +36,21 @@ export const colors = {
 } as const;
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
-export const radius = { sm: 6, md: 10, lg: 14, pill: 999 } as const;
+export const radius = { sm: 8, md: 12, lg: 20, xl: 24, pill: 999 } as const;
 
+/**
+ * Títulos e números em Space Grotesk (ADR-041), carregada no _layout raiz; texto corrido na
+ * fonte do sistema. Com fonte própria, o peso vem no nome da família (não use fontWeight).
+ */
 export const fonts = {
-  display: Platform.select({ ios: "Georgia", android: "serif", default: 'Georgia, "Times New Roman", serif' }),
+  display: "SpaceGrotesk_700Bold",
+  displayMedium: "SpaceGrotesk_600SemiBold",
   body: Platform.select({ ios: "System", android: "sans-serif", default: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' }),
 } as const;
 
 export const type = {
-  display: { fontFamily: fonts.display, fontSize: 30, lineHeight: 36, color: colors.text },
-  title: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, color: colors.text },
+  display: { fontFamily: fonts.display, fontSize: 32, lineHeight: 38, letterSpacing: -0.5, color: colors.text },
+  title: { fontFamily: fonts.display, fontSize: 20, lineHeight: 26, letterSpacing: -0.2, color: colors.text },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: colors.textSoft },
   small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.muted },
   label: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, fontWeight: "600" as const, color: colors.text, letterSpacing: 0.2 },

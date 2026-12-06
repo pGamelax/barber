@@ -1,3 +1,4 @@
+import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold, useFonts } from "@expo-google-fonts/space-grotesk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -27,11 +28,14 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const { data: session, isPending } = authClient.useSession();
+  // Fonte dos títulos (ADR-041). Se falhar, segue com a fonte do sistema.
+  const [fontsLoaded, fontError] = useFonts({ SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
+  const fontsReady = fontsLoaded || !!fontError;
   // Só mostra o carregamento na primeira leitura da sessão. Depois disso, recargas da sessão
   // (login, cadastro, saída) não podem desmontar a navegação, senão a pilha volta ao início.
   const loadedOnce = useRef(false);
   if (!isPending) loadedOnce.current = true;
-  if (isPending && !loadedOnce.current) {
+  if ((isPending && !loadedOnce.current) || !fontsReady) {
     return (
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
         <ActivityIndicator color={colors.accent} />

@@ -1,4 +1,5 @@
-import { Link, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
+import { goBack } from "@/features/session";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -14,11 +15,11 @@ import { lookupCep } from "@/features/address";
 import { useOrganization, useUpdateOrganization } from "@/features/organizations";
 import {
   Banner,
-  Brand,
   Button,
   ChoiceChips,
   colors,
   Screen,
+  ScreenHeader,
   Section,
   SelectField,
   space,
@@ -293,16 +294,7 @@ export default function OrganizationSettings() {
 
   return (
     <Screen width="wide">
-      <View style={styles.header}>
-        <Brand />
-        <Link href={{ pathname: "/barbearia/[orgId]", params: { orgId } }} asChild>
-          <Button variant="ghost" label="Voltar ao painel" testID="back-panel" />
-        </Link>
-      </View>
-      <View style={{ gap: 4 }}>
-        <Text variant="eyebrow">{org.data.name}</Text>
-        <Text variant="display">Dados e regras</Text>
-      </View>
+      <ScreenHeader title="Dados e regras" eyebrow={org.data.name} onBack={() => goBack(`/barbearia/${orgId}/mais`)} backLabel="Voltar para Mais" />
       {readOnly ? <Banner tone="info">Só o proprietário altera estas informações.</Banner> : null}
 
       {wide ? (

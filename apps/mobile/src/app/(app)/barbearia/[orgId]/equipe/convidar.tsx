@@ -1,9 +1,10 @@
 import { createInvitationInput, INVITE_TTL_DAYS, type InviteRole } from "@barber/shared";
-import { Link, router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { goBack } from "@/features/session";
 import { useState } from "react";
 import { View } from "react-native";
 import { useCreateInvitation, useTeam } from "@/features/team";
-import { Banner, Brand, Button, ChoiceChips, Screen, Section, space, Text, TextField } from "@/ui";
+import { Banner, Button, ChoiceChips, Screen, ScreenHeader, Section, Text, TextField, space } from "@/ui";
 
 /** Convite por e-mail. Com ?barberId, liga a conta a um profissional já cadastrado sem app. */
 export default function Invite() {
@@ -30,7 +31,7 @@ export default function Invite() {
     setErrors({});
     try {
       await create.mutateAsync(parsed.data);
-      router.replace({ pathname: "/barbearia/[orgId]/equipe", params: { orgId, enviado: parsed.data.email } });
+      router.dismissTo(`/barbearia/${orgId}/equipe?enviado=${encodeURIComponent(parsed.data.email)}` as never);
     } catch (e) {
       setErrors({ form: e instanceof Error ? e.message : "Não foi possível enviar o convite." });
     }
@@ -38,13 +39,7 @@ export default function Invite() {
 
   return (
     <Screen>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <Brand />
-        <Link href={{ pathname: "/barbearia/[orgId]/equipe", params: { orgId } }} asChild>
-          <Button variant="ghost" label="Cancelar" />
-        </Link>
-      </View>
-      <Text variant="display">Convidar para a equipe</Text>
+      <ScreenHeader title={"Convidar para a equipe"} onBack={() => goBack(`/barbearia/${orgId}/equipe`)} backLabel="Cancelar" />
       <Text variant="small">
         A pessoa recebe um link por e-mail, válido por {INVITE_TTL_DAYS} dias e de uso único. Ela entra (ou cria a conta) com esse mesmo e-mail e aceita.
       </Text>

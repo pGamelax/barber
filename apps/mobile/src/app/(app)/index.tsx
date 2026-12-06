@@ -1,83 +1,71 @@
-import { Link, router } from "expo-router";
-import { useEffect } from "react";
-import { StyleSheet, View } from "react-native";
+import { router } from "expo-router";
+import { useEffect, useRef } from "react";
+import { ActivityIndicator, View } from "react-native";
+import { useContexts } from "@/features/organizations";
 import { authClient } from "@/lib/auth-client";
+import { getLastOrg } from "@/lib/last-org";
 import { takePendingInvite } from "@/lib/pending-invite";
-import { roleLabel, useContexts } from "@/features/organizations";
-import { Banner, Brand, Button, Card, colors, Screen, space, Stack, Text, useIsWide } from "@/ui";
+import { Banner, Brand, Button, Card, colors, IconButton, Screen, space, Stack, Text } from "@/ui";
 
-/** Seletor de contexto: agendar como cliente ou entrar numa barbearia onde a pessoa trabalha. */
+/**
+ * Início do app de gestão (ADR-040): retoma um convite pendente; senão abre a última
+ * barbearia usada neste aparelho (ou a primeira). Sem barbearia, convida a cadastrar.
+ */
 export default function Home() {
   const { data: session } = authClient.useSession();
   const contexts = useContexts();
-  const wide = useIsWide();
-  const firstName = session?.user.name.split(" ")[0] ?? "";
-  const orgs = contexts.data?.organizations ?? [];
+  const routed = useRef(false);
+  const orgs = contexts.data?.organizations;
 
-  // Convite aberto antes do login: retoma depois de entrar.
   useEffect(() => {
-    void takePendingInvite().then((token) => {
-      if (token) router.push({ pathname: "/convite", params: { token } });
-    });
-  }, []);
+    if (routed.current || !orgs) return;
+    routed.current = true;
+    void (async () => {
+      const token = await takePendingInvite();
+      if (token) return router.push({ pathname: "/convite", params: { token } });
+      if (!orgs.length) return;
+      const last = await getLastOrg();
+      const target = orgs.find((o) => o.organizationId === last) ?? orgs[0]!;
+      router.replace(`/barbearia/${target.organizationId}` as never);
+    })();
+  }, [orgs]);
 
-  return (
-    <Screen width="wide">
-      <View style={styles.header}>
+  if (contexts.isError) {
+    return (
+      <Screen>
         <Brand />
-        <Link href="/conta" asChild>
-          <Button variant="ghost" label="Minha conta" testID="go-account" />
-        </Link>
+        <Banner tone="error">Não foi possível carregar suas barbearias. Verifique a conexão e tente de novo.</Banner>
+        <Button label="Tentar de novo" onPress={() => void contexts.refetch()} />
+      </Screen>
+    );
+  }
+  if (!orgs || orgs.length) {
+    return (
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.bg }}>
+        <ActivityIndicator color={colors.accent} />
       </View>
-      <Stack gap={8}>
-        <Text variant="display" testID="greeting">Olá, {firstName}</Text>
-        <Text>Como você quer usar o app agora?</Text>
+    );
+  }
+
+  const firstName = session?.user.name.split(" ")[0] ?? "";
+  return (
+    <Screen>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+        <Brand />
+        <IconButton icon="user" label="Minha conta" onPress={() => router.push("/conta")} testID="go-account" />
+      </View>
+      <Stack gap={space.sm}>
+        <Text variant="display" testID="greeting">
+          Olá, {firstName}
+        </Text>
+        <Text>Este é o app de gestão da sua barbearia: agenda, serviços e equipe num lugar só.</Text>
       </Stack>
-
-      <View style={[styles.grid, wide && styles.gridWide]}>
-        <View style={[styles.cell, wide && styles.cellWide]}>
-          <Card onPress={() => router.push("/cliente")} testID="ctx-customer" accessibilityLabel="Agendar um horário">
-            <Text variant="eyebrow">Cliente</Text>
-            <Text variant="title">Agendar um horário</Text>
-            <Text variant="small">Encontre sua barbearia, escolha o serviço e o profissional.</Text>
-          </Card>
-        </View>
-
-        {orgs.map((o) => (
-          <View style={[styles.cell, wide && styles.cellWide]} key={o.organizationId}>
-            <Card
-              testID={`ctx-org-${o.organizationSlug}`}
-              accessibilityLabel={`Abrir ${o.organizationName}`}
-              onPress={() => router.push({ pathname: "/barbearia/[orgId]", params: { orgId: o.organizationId } })}
-            >
-              <Text variant="eyebrow">{roleLabel[o.role]}</Text>
-              <Text variant="title">{o.organizationName}</Text>
-              <Text variant="small">Agenda, serviços e equipe da barbearia.</Text>
-            </Card>
-          </View>
-        ))}
-
-        <View style={[styles.cell, wide && styles.cellWide]}>
-          <Card onPress={() => router.push("/nova-barbearia")} testID="ctx-new-org" accessibilityLabel="Cadastrar minha barbearia">
-            <Text variant="eyebrow" style={{ color: colors.muted }}>
-              Para donos
-            </Text>
-            <Text variant="title">Cadastrar minha barbearia</Text>
-            <Text variant="small">14 dias de teste grátis, sem cartão.</Text>
-          </Card>
-        </View>
-      </View>
-
-      {contexts.isError ? <Banner tone="error">Não foi possível carregar suas barbearias. Puxe para atualizar ou tente mais tarde.</Banner> : null}
+      <Card onPress={() => router.push("/nova-barbearia")} testID="ctx-new-org" accessibilityLabel="Cadastrar minha barbearia">
+        <Text variant="eyebrow">Para donos</Text>
+        <Text variant="title">Cadastrar minha barbearia</Text>
+        <Text variant="small">14 dias de teste grátis, sem cartão.</Text>
+      </Card>
+      <Text variant="small">Trabalha numa barbearia? Abra o link do convite que chegou no seu e-mail.</Text>
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  grid: { gap: space.lg },
-  gridWide: { flexDirection: "row", flexWrap: "wrap" },
-  cell: {},
-  // flexBasis só no layout em linha: na coluna do celular ele viraria altura.
-  cellWide: { flexGrow: 1, flexBasis: 300 },
-});

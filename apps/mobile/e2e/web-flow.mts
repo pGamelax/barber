@@ -33,6 +33,11 @@ async function byTestId(page: Page, id: string) {
   return el;
 }
 
+/** Abre uma aba da barbearia (pílula no celular, menu lateral no computador). */
+async function tab(page: Page, name: "index" | "agenda" | "clientes" | "equipe" | "mais") {
+  await (await byTestId(page, `tab-${name}`)).click();
+}
+
 /** Link enviado por e-mail (lido do outbox, como o worker o entregaria). */
 async function emailLink(email: string, template = "verify_email"): Promise<string> {
   const db = new pg.Client({ connectionString: DB });
@@ -101,7 +106,7 @@ try {
   }
   const greeting = await byTestId(page, "greeting");
   if (!(await greeting.textContent())?.includes("Rafael")) throw new Error("saudação sem o nome");
-  step("login abre o seletor de contexto");
+  step("sem barbearia, o início convida a cadastrar uma");
   await page.screenshot({ path: `${SHOTS}03-inicio-sem-barbearia.png` });
 
   await (await byTestId(page, "ctx-new-org")).click();
@@ -113,10 +118,12 @@ try {
   await (await byTestId(page, "org-submit")).click();
   const title = await byTestId(page, "org-title");
   if ((await title.textContent()) !== shopName) throw new Error("painel sem o nome da barbearia");
-  step(`barbearia criada e painel aberto (/barbearia/${slug})`);
+  await byTestId(page, "setup-card");
+  step(`barbearia criada; abre direto em "Hoje" com o passo a passo (/barbearia/${slug})`);
   await page.screenshot({ path: `${SHOTS}05-painel-desktop.png` });
 
-  // Fase 2, entrega 1: dados e regras da barbearia.
+  // Fase 2, entrega 1: dados e regras da barbearia (em "Mais").
+  await tab(page, "mais");
   await (await byTestId(page, "go-settings")).click();
   await byTestId(page, "sec-rules");
   await (await byTestId(page, "f-phone")).fill("11 97777-6666");
@@ -165,13 +172,13 @@ try {
   await (await byTestId(page, "save")).click();
   await page.getByText("Use DDD + número").filter({ visible: true }).waitFor({ timeout: 10_000 });
   step("telefone inválido mostra erro no campo e não salva");
-  await (await byTestId(page, "back-panel")).click();
-  const addr = await byTestId(page, "org-address");
-  if (!(await addr.textContent())?.includes("Rua Augusta, 1500")) throw new Error("endereço não aparece no painel");
-  step("painel mostra o endereço");
+  await tab(page, "index");
+  await page.waitForFunction(() => document.querySelector('[data-testid="step-dados"]')?.getAttribute("aria-label")?.endsWith("feito"), null, { timeout: 10_000 });
+  const next = await byTestId(page, "setup-next-servicos");
+  step("'Hoje' marca dados e endereço como feitos e sugere os serviços");
 
-  // Fase 2, entrega 2: serviços.
-  await (await byTestId(page, "go-services")).click();
+  // Fase 2, entrega 2: serviços (pelo passo a passo de "Hoje").
+  await next.click();
   await byTestId(page, "services-empty");
   step("serviços: lista vazia com orientação");
 
@@ -187,11 +194,16 @@ try {
   await newService("Corte", "45,00", 30);
   await newService("Barba", "30", 20, 5);
   const meta = (await (await byTestId(page, "service-meta-Barba")).textContent())?.replace(/\u00A0/g, " ");
-  if (meta !== "20 min · R$ 30,00 · +5 min de intervalo") throw new Error(`resumo do serviço: ${meta}`);
+  const price = (await (await byTestId(page, "service-price-Barba")).textContent())?.replace(/\u00A0/g, " ");
+  if (meta !== "20 min+5 min de intervalo" || price !== "R$ 30,00") throw new Error(`resumo do serviço: ${meta} / ${price}`);
   step("serviços cadastrados com preço em reais, duração e intervalo");
 
   const order = async () =>
-    page.locator('[data-testid^="service-"]:not([data-testid^="service-meta"])').filter({ visible: true }).evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    page
+      .locator('[data-testid^="service-"]:not([data-testid^="service-meta"]):not([data-testid^="service-price"])')
+      .filter({ visible: true })
+      .evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+  await (await byTestId(page, "toggle-order")).click();
   await (await byTestId(page, "up-Barba")).click();
   await page.waitForFunction(() => document.querySelector('[data-testid="up-Barba"]')?.getAttribute("aria-disabled") === "true");
   await page.waitForTimeout(500);
@@ -211,24 +223,19 @@ try {
   await (await byTestId(page, "s-submit")).click();
   await page.getByText("Informe o preço").filter({ visible: true }).waitFor({ timeout: 10_000 });
   step("nome repetido e preço inválido são avisados no formulário");
-  await page.goBack();
-  await byTestId(page, "edit-Corte");
-
-  await (await byTestId(page, "edit-Corte")).click();
+  await (await byTestId(page, "back")).click();
+  await (await byTestId(page, "service-Corte")).click();
   await (await byTestId(page, "s-price")).fill("50,00");
   await (await byTestId(page, "s-active")).click();
   await (await byTestId(page, "s-submit")).click();
   await byTestId(page, "show-inactive");
   if (await page.getByTestId("service-Corte").filter({ visible: true }).count()) throw new Error("serviço desativado continua visível");
   await (await byTestId(page, "show-inactive")).click();
-  const corteMeta = (await (await byTestId(page, "service-meta-Corte")).textContent())?.replace(/\u00A0/g, " ");
-  if (!corteMeta?.includes("R$ 50,00")) throw new Error(`preço editado: ${corteMeta}`);
+  const cortePrice = (await (await byTestId(page, "service-price-Corte")).textContent())?.replace(/\u00A0/g, " ");
+  if (cortePrice !== "R$ 50,00") throw new Error(`preço editado: ${cortePrice}`);
   step("editar preço e desativar; desativados aparecem só quando pedidos");
-  await (await byTestId(page, "back-panel")).click();
-  await byTestId(page, "go-services");
-
   // Fase 2, entrega 3: equipe (duas pessoas, dois navegadores).
-  await (await byTestId(page, "go-team")).click();
+  await tab(page, "equipe");
   await byTestId(page, "barbers-empty");
   await (await byTestId(page, "self-barber")).click();
   if ((await (await byTestId(page, "b-name")).inputValue()) !== user.name) throw new Error("nome do dono não veio preenchido");
@@ -286,17 +293,21 @@ try {
   await page2.screenshot({ path: `${SHOTS}11-convite-celular.png`, fullPage: true });
   await (await byTestId(page2, "invite-accept")).click();
   if ((await (await byTestId(page2, "org-title")).textContent()) !== shopName) throw new Error("aceite não abriu o painel");
-  if (await page2.getByTestId("go-team").filter({ visible: true }).count()) throw new Error("barbeiro vê o cartão de equipe");
-  step("convite aceito: o profissional entra no painel (sem gerenciar a equipe)");
+  await byTestId(page2, "tab-mais");
+  if (await page2.getByTestId("tab-equipe").filter({ visible: true }).count()) throw new Error("barbeiro vê a aba de equipe");
+  step("convite aceito: o profissional entra na barbearia (sem a aba de equipe)");
   await page2.goto(`${WEB}${inviteUrl.pathname}${inviteUrl.search}`);
   await page2.getByText("já foi usado").filter({ visible: true }).first().waitFor({ timeout: 15_000 });
   step("link do convite não serve uma segunda vez");
   await ctx2.close();
 
   await page.reload();
+  await (await byTestId(page, "section-profissionais")).click();
   if ((await (await byTestId(page, `barber-status-${pro}`)).textContent()) !== "Com app") throw new Error("perfil não ligado à conta");
-  if ((await (await byTestId(page, `member-role-${guest.email}`)).textContent()) !== "Barbeiro") throw new Error("função do convidado");
+  await (await byTestId(page, "section-convites")).click();
   if (await page.getByTestId(`invitation-${guest.email}`).filter({ visible: true }).count()) throw new Error("convite aceito ainda pendente");
+  await (await byTestId(page, "section-acesso")).click();
+  if ((await (await byTestId(page, `member-role-${guest.email}`)).textContent()) !== "Barbeiro") throw new Error("função do convidado");
   await (await byTestId(page, `role-${guest.email}`)).click();
   await page.waitForFunction((e) => document.querySelector(`[data-testid="member-role-${e}"]`)?.textContent === "Gerente", guest.email, { timeout: 10_000 });
   await (await byTestId(page, `role-${guest.email}`)).click();
@@ -307,23 +318,32 @@ try {
   await page.setViewportSize({ width: 1280, height: 860 });
 
   await page.goto(WEB);
+  if ((await (await byTestId(page, "org-title")).textContent()) !== shopName) throw new Error("início não voltou para a última barbearia");
+  step("abrir o app volta direto para a última barbearia");
+  await page.screenshot({ path: `${SHOTS}06-hoje-desktop.png` });
+  await tab(page, "mais");
+  await (await byTestId(page, "go-switch")).click();
   await byTestId(page, `ctx-org-${slug}`);
-  step("barbearia aparece no seletor com a função de proprietário");
-  await page.screenshot({ path: `${SHOTS}06-inicio-com-barbearia.png` });
+  step("troca de barbearia lista a barbearia com a função de proprietário");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: `${SHOTS}07-inicio-celular.png`, fullPage: true });
+  await page.screenshot({ path: `${SHOTS}07-barbearias-celular.png`, fullPage: true });
   await (await byTestId(page, `ctx-org-${slug}`)).click();
-  await byTestId(page, "org-title");
-  await page.screenshot({ path: `${SHOTS}08-painel-celular.png`, fullPage: true });
+  await byTestId(page, "org-switcher");
+  await page.screenshot({ path: `${SHOTS}08-hoje-celular.png` });
+  await tab(page, "mais");
+  await byTestId(page, "go-settings");
+  await page.screenshot({ path: `${SHOTS}08b-mais-celular.png` });
   await (await byTestId(page, "go-settings")).click();
   await byTestId(page, "sec-rules");
   await page.screenshot({ path: `${SHOTS}09-configuracoes-celular.png`, fullPage: true });
-  await (await byTestId(page, "back-panel")).click();
+  await (await byTestId(page, "back")).click();
   await (await byTestId(page, "go-services")).click();
   await byTestId(page, "service-Barba");
-  await page.screenshot({ path: `${SHOTS}10-servicos-celular.png`, fullPage: true });
-  step("layout de celular renderiza");
+  await page.screenshot({ path: `${SHOTS}10-servicos-celular.png` });
+  await tab(page, "agenda");
+  await byTestId(page, "coming-soon");
+  step("layout de celular: abas em pílula, Mais, Serviços e Agenda (em breve)");
 
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto(`${WEB}/conta`);

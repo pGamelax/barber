@@ -35,7 +35,7 @@ export default function SignIn() {
       <Brand />
       <Stack gap={8}>
         <Text variant="display">Entrar</Text>
-        <Text>Agende seu horário ou cuide da sua barbearia.</Text>
+        <Text>Agenda, serviços e equipe da sua barbearia.</Text>
       </Stack>
       {params.verificado ? <Banner tone="success">E-mail confirmado. Agora é só entrar.</Banner> : null}
       {params.senha ? <Banner tone="success">Senha alterada. Entre com a nova senha.</Banner> : null}
