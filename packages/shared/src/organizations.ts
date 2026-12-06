@@ -153,3 +153,13 @@ export const organizationDetailsOutput = organizationOutput.extend({
   myRole: orgRoleSchema,
 });
 export type OrganizationDetailsOutput = z.infer<typeof organizationDetailsOutput>;
+
+/** Endereço encontrado pelo CEP (GET /v1/cep/:cep). Campos podem vir vazios em CEP geral de cidade. */
+export const cepLookupOutput = z.object({
+  cep: z.string(),
+  street: z.string(),
+  district: z.string(),
+  city: z.string(),
+  state: z.string(),
+});
+export type CepLookupOutput = z.infer<typeof cepLookupOutput>;

@@ -11,6 +11,7 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Busca automática de endereço por CEP (ADR-036) |
 | 2026-12-06 | Fase 2, entrega 1: dados, regras de agendamento e permissões da barbearia; CORS para PATCH/DELETE |
 | 2026-12-05 | Fase 1, entrega 4: CI em Windows, painel admin com 2FA, backups criptografados com teste de restauração |
 | 2026-12-05 | Gestão da barbearia no app Expo, também no navegador; site de vendas adiado (ADR-034) |
@@ -26,6 +27,7 @@
 - [x] App: tela "Dados e regras" (celular e computador, duas colunas no largo), somente leitura para gerente e barbeiro; componentes `Section`, `ToggleRow`, `ChoiceChips`, `SelectField`
 - [x] Correção: CORS liberava só GET/HEAD/POST; salvar (PATCH) e excluir conta (DELETE) pelo navegador estavam bloqueados
 - [x] Acessibilidade na web: componentes usam `role`/`aria-*` (o React Native Web ignora `accessibilityState`)
+- [x] Busca de endereço por CEP (ADR-036): ViaCEP com reserva na BrasilAPI, cache, limite por minuto; o app preenche rua, bairro, cidade e UF ao completar o CEP
 
 ### Fase 1 — entrega 4 (admin, backups, Windows)
 - [x] CI também em Windows (PowerShell, caminhos, fim de linha); testes criam papéis e banco em TypeScript, sem `psql`/`bash`
@@ -82,7 +84,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-94 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+105 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
@@ -91,6 +93,7 @@ Restante da Fase 1:
 | `apps/api/test/worker.test.ts` | permissões (app só insere no outbox; worker sem DDL); 1 evento → 1 job; rollback não gera job; 3 relays em paralelo sem duplicar; tipo desconhecido adiado; e-mail com idempotência, escape de HTML, erros permanentes × temporários; ponta a ponta; manutenção |
 | `apps/api/test/account.test.ts` | verificação de e-mail obrigatória; redefinição sem revelar se o e-mail existe; exclusão de conta (login recente, único proprietário, anonimização completa); bootstrap de admin |
 | `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
+| `apps/api/test/cep.test.ts` | provedor principal, reserva quando cai ou não conhece o CEP, inexistente, os dois fora do ar (sem cache do erro), resposta inesperada, cache de 24 h, login obrigatório, 400/404/503, limite de 30/min |
 | `apps/api/test/organization-settings.test.ts` | leitura por função; edição pelo dono (normalização de CEP e vazios); auditoria sem valores; troca de endereço do link; 10 casos de validação; gerente/barbeiro 403; outra barbearia 404 |
 | `apps/api/test/api.test.ts` | cadastro/sessão; hash de senha; criação de barbearia com trial/outbox/auditoria; slug duplicado/reservado; 401/404 entre barbearias; vínculo desativado; contextos; guard de admin (sem 2FA, sessão antiga); rate limit de login |
 

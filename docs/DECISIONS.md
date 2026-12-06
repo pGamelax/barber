@@ -9,6 +9,11 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-036 — Busca de endereço por CEP pela nossa API (ViaCEP + BrasilAPI)
+**Status:** Aprovada (2026-12-06, pedido do responsável pelo produto)
+**Decisão:** `GET /v1/cep/:cep` (exige login, 30 buscas/min) consulta o ViaCEP e, se ele falhar ou não conhecer o CEP, a BrasilAPI v2. Cache em memória: 24 h para encontrados, 1 h para inexistentes. Os dois fora do ar → `503 CEP_SERVICE_UNAVAILABLE` e o app pede preenchimento manual.
+**Por que na API, e não direto do app:** um lugar só para trocar de provedor, reserva automática, cache compartilhado, e os serviços veem o IP do servidor, não o do usuário. Sem chave de API nem custo.
+
 ### ADR-035 — Administrador da plataforma só entra com e-mail, senha e 2FA
 **Status:** Aprovada (Fase 1, entrega 4)
 **Contexto:** o plugin de 2FA do Better Auth exige o código apenas nos logins por e-mail/senha; o login social cria sessão sem pedir o código.

@@ -16,6 +16,8 @@ import { makeGuards } from "./auth/guards.js";
 import { registerAuthRoutes } from "./auth/plugin.js";
 import type { Env } from "./config/env.js";
 import type { Database } from "./infra/db/client.js";
+import { CepService } from "./modules/address/cep.js";
+import { addressRoutes } from "./modules/address/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { identityRoutes } from "./modules/identity/routes.js";
 import { organizationsRoutes } from "./modules/organizations/routes.js";
@@ -26,6 +28,8 @@ export interface AppDeps {
   pool: pg.Pool;
   db: Database;
   auth: Auth;
+  /** Opcional para os testes injetarem provedores falsos. */
+  cep?: CepService;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -94,6 +98,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(identityRoutes(deps, guards));
   await app.register(organizationsRoutes(deps, guards));
   await app.register(adminRoutes(deps, guards));
+  await app.register(addressRoutes(deps.cep ?? new CepService(), guards));
 
   return app;
 }

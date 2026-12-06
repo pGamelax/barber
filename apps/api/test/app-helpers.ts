@@ -1,14 +1,14 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { expect } from "vitest";
-import { buildApp } from "../src/app.js";
+import { buildApp, type AppDeps } from "../src/app.js";
 import { createAuth } from "../src/auth/auth.js";
 import { loadEnv } from "../src/config/env.js";
 import { createDb, createPool } from "../src/infra/db/client.js";
 import { testUrls } from "./env.js";
 
 /** App completo para testes de rota (app.inject), conectando como barber_app. */
-export async function buildTestApp(): Promise<{ app: FastifyInstance; pool: pg.Pool }> {
+export async function buildTestApp(overrides: Partial<Pick<AppDeps, "cep">> = {}): Promise<{ app: FastifyInstance; pool: pg.Pool }> {
   const env = loadEnv({
     NODE_ENV: "test",
     LOG_LEVEL: "silent",
@@ -20,7 +20,7 @@ export async function buildTestApp(): Promise<{ app: FastifyInstance; pool: pg.P
   });
   const pool = createPool(env.DATABASE_URL, 10);
   const db = createDb(pool);
-  return { app: await buildApp({ env, pool, db, auth: createAuth(env, db) }), pool };
+  return { app: await buildApp({ env, pool, db, auth: createAuth(env, db), ...overrides }), pool };
 }
 
 let ipSeq = 0;

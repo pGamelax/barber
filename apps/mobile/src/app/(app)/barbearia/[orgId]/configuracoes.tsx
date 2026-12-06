@@ -10,6 +10,7 @@ import {
 } from "@barber/shared";
 import { ApiError } from "@/lib/api";
 import { cepToDisplay, minutesLabel, phoneFromInput, phoneToDisplay } from "@/lib/format";
+import { lookupCep } from "@/features/address";
 import { useOrganization, useUpdateOrganization } from "@/features/organizations";
 import {
   Banner,
@@ -94,6 +95,8 @@ export default function OrganizationSettings() {
   const [form, setForm] = useState<Form | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof Form | "form", string>>>({});
   const [saved, setSaved] = useState(false);
+  const [cepStatus, setCepStatus] = useState<{ kind: "idle" | "loading" | "found" | "error"; message?: string }>({ kind: "idle" });
+  const [lastCep, setLastCep] = useState<string | null>(null);
 
   useEffect(() => {
     if (org.data && !form) setForm(toForm(org.data));
@@ -118,6 +121,40 @@ export default function OrganizationSettings() {
     setSaved(false);
     setErrors((e) => ({ ...e, [key]: undefined, form: undefined }));
     setForm((f) => (f ? { ...f, [key]: value } : f));
+  }
+
+  /**
+   * Preenche o endereço quando o CEP digitado chega a 8 dígitos. Só reage à digitação
+   * (não ao CEP já salvo) e não repete a busca do mesmo CEP. Número e complemento ficam com a pessoa.
+   */
+  async function onCepChange(text: string) {
+    set("postalCode", text);
+    const digits = text.replace(/\D/g, "");
+    if (digits.length !== 8 || digits === lastCep) {
+      if (digits.length < 8) setCepStatus({ kind: "idle" });
+      return;
+    }
+    setLastCep(digits);
+    setCepStatus({ kind: "loading" });
+    try {
+      const a = await lookupCep(digits);
+      setForm((f) =>
+        f
+          ? {
+              ...f,
+              addressLine: a.street || f.addressLine,
+              district: a.district || f.district,
+              city: a.city,
+              state: a.state,
+            }
+          : f,
+      );
+      setErrors((e) => ({ ...e, postalCode: undefined, addressLine: undefined, city: undefined }));
+      setCepStatus({ kind: "found", message: a.street ? "Endereço preenchido pelo CEP. Confira e informe o número." : "CEP geral da cidade: informe rua e bairro." });
+    } catch (e) {
+      const notFound = e instanceof ApiError && e.code === "CEP_NOT_FOUND";
+      setCepStatus({ kind: "error", message: notFound ? "CEP não encontrado. Confira ou preencha o endereço manualmente." : "Não foi possível buscar o CEP agora. Preencha o endereço manualmente." });
+    }
   }
 
   async function save() {
@@ -180,7 +217,19 @@ export default function OrganizationSettings() {
     <Section title="Endereço" testID="sec-address">
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
-          <TextField testID="f-cep" label="CEP" value={form.postalCode} onChangeText={(v) => set("postalCode", v)} editable={!readOnly} keyboardType="number-pad" inputMode="numeric" placeholder="00000-000" error={errors.postalCode} />
+          <TextField
+            testID="f-cep"
+            label="CEP"
+            value={form.postalCode}
+            onChangeText={onCepChange}
+            editable={!readOnly}
+            keyboardType="number-pad"
+            inputMode="numeric"
+            placeholder="00000-000"
+            maxLength={9}
+            error={errors.postalCode ?? (cepStatus.kind === "error" ? cepStatus.message : undefined)}
+            hint={cepStatus.kind === "loading" ? "Buscando endereço…" : cepStatus.kind === "found" ? cepStatus.message : "Preenche o endereço automaticamente."}
+          />
         </View>
         <View style={{ flex: 1 }}>
           <SelectField testID="f-state" label="UF" value={form.state} onChange={(v) => set("state", v)} disabled={readOnly} options={BR_STATES.map((s) => ({ value: s, label: s }))} />
