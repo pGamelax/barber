@@ -11,6 +11,7 @@
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
+| 2026-12-06 | Reservas em fila por barbeiro: corrige impasses entre reservas simultâneas (ADR-038) |
 | 2026-12-06 | Fase 2, entrega 2: serviços (cadastro, edição, desativação, ordem) |
 | 2026-12-06 | Busca automática de endereço por CEP (ADR-036) |
 | 2026-12-06 | Fase 2, entrega 1: dados, regras de agendamento e permissões da barbearia; CORS para PATCH/DELETE |
@@ -134,7 +135,7 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 
 ## Problemas conhecidos
 
-- **Teste de concorrência intermitente (em investigação):** o teste "30 reservas paralelas" falhou 2 vezes (uma no CI, uma local) com as 30 tentativas esperando ~15 s até o tempo limite, em vez de 1 sucesso e 29 recusas. Não reproduzido em dezenas de execuções, nem com CPU sobrecarregada e autenticação por senha. O teste agora registra códigos de erro e as esperas no banco quando passa de 3 s, e o CI liga `log_lock_waits` e mostra o log do Postgres em falhas. A trava em si (constraint de exclusão) nunca deixou passar duas reservas: nas falhas, nenhuma foi gravada.
+- ~~Teste de concorrência intermitente~~ **resolvido (ADR-038):** causa confirmada no CI (impasses entre inserções simultâneas na constraint de exclusão); reservas agora entram em fila por barbeiro.
 
 - Login com Google/Apple ainda sem botão no app (servidor pronto; falta criar as credenciais nos consoles do Google e da Apple).
 - Identificador do app (`pro.clashdata.barber`) e nome "Barber" são provisórios (P-10).
