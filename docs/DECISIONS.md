@@ -148,6 +148,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | ID | Decisão aprovada |
 |---|---|
 | P-13 | Barbeiro pode existir sem conta (`barbers.user_id` nulo), vinculado ao aceitar convite |
+| P-08 | Intervalo opcional depois do atendimento, por serviço (padrão 0, até 2 h); bloqueia a agenda |
 | P-16 | Login por e-mail + senha, Google e Apple |
 | P-17 | VPS Hostinger única com Docker Compose (ADR-029) |
 | P-22 | pt-BR e BRL no lançamento |
@@ -175,7 +176,6 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-11 | Planos e limites | Planos iniciais e limites (trial já aprovado: 14 dias) | 🟡 Fase 5 |
 | P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff`, `barbers_can_manage_own_availability`, `barbers_can_block_time` | 🟡 Fase 2 |
 | P-09 | Geocodificação e mapas | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
-| P-08 | Buffer entre atendimentos | Buffer opcional por serviço (default 0) | 🟡 Fase 2 |
 | P-21 | Dados de clientes visíveis ao barbeiro | Nome, telefone e observações dos clientes com agendamento com ele | 🟡 Fase 2 |
 | P-23 | OWNER ler auditoria da própria organização | Sim, somente leitura | 🟡 Fase 2 |
 | P-14 | Agendamento pela web pública | Sim, sem exigir instalação do app | 🟡 Fase 3 |
