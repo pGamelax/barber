@@ -12,6 +12,7 @@
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | Fase 3, entrega 2a: API do agendamento pelo cliente — página pública, horários, agendar com idempotência, meus horários, cancelamento (ADR-045) |
 | 2026-12-06 | Fase 3, entrega 1: agenda na gestão — horários livres, agendamento manual, status (ADR-044) |
 | 2026-12-06 | Fase 2, entrega 4: horários — funcionamento, jornadas, folgas e bloqueios (ADR-042) |
 | 2026-12-06 | Desenvolvimento no celular: o app acha a API sozinho pelo IP do computador; fora de produção a API aceita origens da rede local |
@@ -29,6 +30,14 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 3 — entrega 2a (API do agendamento pelo cliente)
+- [x] Página pública da barbearia (só publicada e com assinatura válida): serviços, quem atende, horário de funcionamento, regras
+- [x] Horários livres para o cliente com antecedência e horizonte; "qualquer profissional" com quem pode atender em cada horário
+- [x] Agendar: sessão, e-mail confirmado, `Idempotency-Key`; distribui para o menos ocupado e tenta o próximo em caso de corrida; cliente ligado à conta; confirmado/aguardando conforme a barbearia
+- [x] "Meus horários" (só os próprios) e cancelamento dentro do prazo
+- [x] Ocupação pública sem dados de clientes (`app.public_busy`); tabela `booking_idempotency` com RLS
+- [x] Banco desatualizado vira mensagem clara (`pnpm db:migrate`) e as telas da gestão mostram "Tentar de novo"
 
 ### Fase 3 — entrega 1 (agenda na gestão)
 - [x] Motor de horários livres como função pura, com fuso e horário de verão (15 testes unitários, inclui Nova York e o horário de verão brasileiro de 2018)
@@ -134,7 +143,7 @@ Restante da Fase 1:
 
 ## Testes realizados
 
-241 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
+259 testes automatizados da API (Vitest, PostgreSQL 16 real, banco recriado do zero a cada execução):
 
 | Arquivo | Cobre |
 |---|---|
@@ -145,6 +154,8 @@ Restante da Fase 1:
 | `apps/api/test/resend.test.ts` | chamada ao Resend (cabeçalhos, corpo), classificação de erros, validação da config do worker |
 | `apps/api/test/services.test.ts` | cadastro com padrões e posição; gerente cria, barbeiro só lê; nome repetido; 7 casos de validação; limites também no banco; edição auditada; desativar/reativar com nome ocupado; reordenação completa; isolamento (outra barbearia não lê, não edita nem reordena); reais ↔ centavos |
 | `apps/api/test/staff.test.ts` | profissional sem app com serviços; "eu também atendo" uma vez; troca de serviços (e recusa de serviço de outra barbearia); edição auditada; barbeiro sem acesso; gerente com e sem `managers_can_manage_staff` (nunca mexe em gerentes nem no dono); dono promove/rebaixa/desativa e o perfil sai da agenda; convite com hash, e-mail e link; aceite exige e-mail confirmado e igual; uso único; vencido (410) e reenvio; revogar; já membro; isolamento entre barbearias |
+| `apps/api/test/booking.test.ts` | não publicada/sem assinatura → 404; página sem dados privados; quem aceita online; "qualquer profissional"; quem faz o serviço; antecedência e horizonte; sessão, Idempotency-Key e e-mail confirmado; agendamento com preço do servidor, cliente ligado e auditoria; mesma chave em sequência e simultânea; 6 clientes × 2 profissionais → 2 sucessos; almoço/ocupado 409; confirmação manual; meus horários só os próprios; cancelar no prazo libera e fora do prazo 409; `public_busy` só intervalos e só publicada |
+| `apps/api/test/database-outdated.test.ts` | tabela ausente → 503 `DATABASE_OUTDATED` com a instrução de migrar |
 | `apps/api/test/slots.test.ts` | fuso (UTC−3, horário de verão em Nova York e no Brasil de 2018), interseção/subtração, grade alinhada ao relógio, ocupação com intervalo, jornada ∩ funcionamento, folgas, antecedência e horizonte |
 | `apps/api/test/agenda.test.ts` | horários livres (grade, sequência de serviços, quem faz o serviço, jornada e folga); agendamento manual com snapshot e auditoria; sobreposição 409 e adjacente ok; concorrência 1 de 8; fora do horário/passado 400; cliente existente e de outra barbearia; preço do momento; validações; status (antes do início, cancelar libera, cancelado não volta); barbeiro só o próprio; gerente; busca; isolamento |
 | `apps/api/test/schedule.test.ts` | funcionamento com almoço e leitura ordenada; 5 casos de recusa sem perder o salvo; 24:00 e faixas que encostam; jornada dentro/fora do funcionamento e "segue a barbearia"; gerente altera tudo; barbeiro só o próprio, por opção (horário, folga, bloqueio), nunca a barbearia nem colegas; fechamento de dias inteiros e bloqueio convertidos no fuso (UTC−3); lista só futuras; 5 validações; auditoria; isolamento |
@@ -195,7 +206,7 @@ Custos financeiros e operacionais: [ARCHITECTURE.md §16](ARCHITECTURE.md#16-cus
 ## Próximas tarefas
 
 1. Revisão e merge do PR da Fase 3, entrega 1 (agenda).
-2. Fase 3, entrega 2: app do cliente (`apps/cliente`, Expo web + celular) — página da barbearia, agendar, "Meus horários", cancelamento na janela, `Idempotency-Key`; pacote visual compartilhado.
+2. Fase 3, entrega 2b: app do cliente (`apps/cliente`, Expo web + celular) usando a API da 2a; pacote visual compartilhado.
 3. Fase 3, entrega 3: publicar a página, prévia do link, e-mails de confirmação/cancelamento, aba Clientes.
 4. Responsável pelo produto: configurar o "Entrar com Google" (OAuth) quando quiser a opção C.
 4. Responsável pelo produto, quando puder: R2 + chave `age` (infra/backup/README.md) e Resend com `clashdata.pro`.

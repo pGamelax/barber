@@ -26,6 +26,7 @@ import { servicesRoutes } from "./modules/services/routes.js";
 import { staffRoutes } from "./modules/staff/routes.js";
 import { scheduleRoutes } from "./modules/schedule/routes.js";
 import { agendaRoutes } from "./modules/agenda/routes.js";
+import { bookingRoutes } from "./modules/booking/routes.js";
 import { AppError, mapDatabaseError } from "./shared/errors.js";
 
 export interface AppDeps {
@@ -89,6 +90,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     if (error.statusCode && error.statusCode >= 400 && error.statusCode < 500) {
       return send(error.statusCode, ErrorCode.VALIDATION_ERROR, error.message);
     }
+    // Tabela/coluna inexistente = migration não aplicada (comum em dev depois de um git pull).
+    const pg = (error as { code?: string; cause?: { code?: string } }).cause ?? (error as { code?: string });
+    if (pg.code === "42P01" || pg.code === "42703") {
+      request.log.error({ err: error }, "banco desatualizado: rode `pnpm db:migrate`");
+      return send(
+        503,
+        ErrorCode.DATABASE_OUTDATED,
+        deps.env.NODE_ENV === "production" ? "Serviço em atualização, tente novamente em instantes" : "Banco de dados desatualizado: rode `pnpm db:migrate` e reinicie a API",
+      );
+    }
     request.log.error({ err: error }, "erro não tratado");
     return send(500, ErrorCode.INTERNAL_ERROR, "Erro interno");
   });
@@ -111,6 +122,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(staffRoutes(deps, guards));
   await app.register(scheduleRoutes(deps, guards));
   await app.register(agendaRoutes(deps, guards));
+  await app.register(bookingRoutes(deps, guards));
   await app.register(adminRoutes(deps, guards));
   await app.register(addressRoutes(deps.cep ?? new CepService(), guards));
 

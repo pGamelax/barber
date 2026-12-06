@@ -4,7 +4,7 @@ import { useContext, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { addDays, dayLabel, dayNumber, todayIn, useAgenda, weekdayShort, weekStart } from "@/features/agenda";
 import { useOrganization } from "@/features/organizations";
-import { Avatar, Banner, colors, Fab, fonts, Icon, IconButton, radius, Screen, ScreenHeader, space, TabBarInsetContext, Tag, Text } from "@/ui";
+import { Avatar, Banner, colors, Fab, fonts, Icon, IconButton, radius, Screen, ScreenHeader, space, TabBarInsetContext, Tag, Text, LoadError } from "@/ui";
 
 type Entry = { kind: "appt"; at: string; a: AgendaAppointment } | { kind: "free"; at: string; start: string; end: string };
 
@@ -71,7 +71,7 @@ export default function Agenda() {
           </ScrollView>
         ) : null}
 
-        {agenda.isError ? <Banner tone="error">Não foi possível carregar a agenda.</Banner> : null}
+        {agenda.isError ? <LoadError error={agenda.error} fallback="Não foi possível carregar a agenda." onRetry={() => void agenda.refetch()} /> : null}
         {agenda.isPending ? <Text>Carregando…</Text> : null}
         {a && a.barbers.length === 0 ? (
           <Banner tone="info">Nenhum profissional ativo{a.canCreate ? ". Cadastre a equipe em Equipe." : " com agenda para você."}</Banner>

@@ -9,6 +9,15 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-045 — Agendamento pelo cliente: leituras públicas, gravação no escopo da barbearia
+**Status:** Aprovada (2026-12-06, dentro da Fase 3 aprovada)
+**Leitura pública** (`/v1/public/orgs/:slug`, escopo `public`): só barbearias publicadas com assinatura válida (RLS `public_read` + `app.published_org_ids()`). Profissionais aparecem se aceitam agendamento online e fazem ao menos um serviço ativo. A ocupação vem de `app.public_busy()` (SECURITY DEFINER): **só intervalos** (profissional, início, fim), sem cliente, serviço, valor ou motivo, e nada de barbearia não publicada.
+**Horários para o cliente:** mesmo motor da gestão, com antecedência mínima e horizonte da barbearia. "Qualquer profissional" devolve, para cada horário, quem pode atender; ao agendar, vai para o menos ocupado no dia e, se outro cliente levar aquele profissional no mesmo instante, tenta o próximo (savepoint), antes de responder `409 SLOT_UNAVAILABLE`.
+**Gravação:** depois de a API conferir barbearia publicada, horário oferecido, e-mail confirmado e `Idempotency-Key`, o agendamento é gravado no escopo `tenant` da barbearia (o cliente não tem política de escrita própria), pelo `insertAppointment()` (ADR-038). O cliente fica ligado à conta (`customers.user_id`, um por barbearia). Status: confirmado ou aguardando, conforme a barbearia (P-05). Origem `direct_link`.
+**Idempotência:** `booking_idempotency (organization_id, user_id, key)`; a mesma chave devolve o mesmo agendamento, inclusive em pedidos simultâneos (o segundo desfaz a própria transação e lê o do primeiro).
+**Meus horários e cancelamento:** leitura no escopo `customer` (só os próprios, com nome da barbearia e do profissional via `app.current_customer_org_ids()`); cancelamento pelo cliente até `cancellation_window_minutes` antes do início (P-04), gravado no escopo da barbearia com auditoria.
+**Banco desatualizado:** tabela/coluna inexistente (migration não aplicada) responde `503 DATABASE_OUTDATED` com a instrução `pnpm db:migrate` fora de produção.
+
 ### ADR-044 — Regras da agenda na gestão
 **Status:** Aprovada (2026-12-06, dentro da Fase 3 aprovada; ajustável pelo responsável pelo produto)
 **Horários livres:** função pura (`modules/scheduling`) com conversão de fuso própria (Intl, sem dependência): funcionamento ∩ jornada − folgas/bloqueios − agendamentos ativos; inícios na grade do relógio local (`booking_slot_interval_minutes`); a ocupação inteira (serviços em sequência + intervalo do último, P-08) precisa caber numa janela livre. Hora inexistente no horário de verão não é oferecida.
