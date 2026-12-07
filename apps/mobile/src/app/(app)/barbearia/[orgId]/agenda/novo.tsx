@@ -1,16 +1,17 @@
 import { createAppointmentInput, formatBRL, type CustomerSummary } from "@barber/shared";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { addDays, dayNumber, todayIn, useCreateAppointment, useCustomerSearch, useSlots, weekdayShort } from "@/features/agenda";
+import { Pressable, StyleSheet, View } from "react-native";
+import { addDays, todayIn, useCreateAppointment, useCustomerSearch, useSlots } from "@/features/agenda";
 import { useCustomer } from "@/features/customers";
+import { SlotPicker } from "@/features/SlotPicker";
 import { useOrganization } from "@/features/organizations";
 import { useServices } from "@/features/services";
 import { goBack } from "@/features/session";
 import { useTeam } from "@/features/team";
 import { ApiError } from "@/lib/api";
 import { phoneFromInput, phoneToDisplay } from "@/lib/format";
-import { Banner, Button, ChoiceChips, colors, fonts, MultiChips, radius, Screen, ScreenHeader, Section, space, Text, TextField } from "@/ui";
+import { Banner, Button, ChoiceChips, colors, MultiChips, radius, Screen, ScreenHeader, Section, space, Text, TextField } from "@/ui";
 
 /** Agendamento pela equipe (dono e gerente): serviços → profissional → dia → horário → cliente. */
 export default function NewAppointment() {
@@ -37,7 +38,8 @@ export default function NewAppointment() {
   // Só quem faz todos os serviços escolhidos.
   const able = (team.data?.barbers ?? []).filter((b) => b.isActive && serviceIds.every((id) => b.serviceIds.includes(id)));
   const currentBarber = able.some((b) => b.id === barberId) ? barberId : able.length === 1 ? able[0]!.id : null;
-  const slots = useSlots(orgId, { date, barberId: currentBarber, serviceIds });
+  const [fit, setFit] = useState(false);
+  const slots = useSlots(orgId, { date, barberId: currentBarber, serviceIds, fit });
   const search = useCustomerSearch(orgId, picked ? "" : query);
   // Aberto pela ficha do cliente ("Agendar"): o cliente já vem escolhido.
   const fromCard = useCustomer(orgId, params.clienteId);
@@ -65,6 +67,7 @@ export default function NewAppointment() {
       startsAt,
       customer: picked ? { id: picked.id } : { fullName: newName || query, phone },
       notes,
+      ...(fit ? { fit: true } : {}),
     });
     if (!parsed.success) {
       const i = parsed.error.issues[0]!;
@@ -106,30 +109,7 @@ export default function NewAppointment() {
 
       {currentBarber ? (
         <Section title="Quando">
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
-            {days.map((d) => {
-              const on = d === date;
-              return (
-                <Pressable key={d} testID={`na-day-${d}`} role="radio" aria-checked={on} onPress={() => setDate(d)} style={[styles.day, on && styles.dayOn]}>
-                  <Text style={{ fontSize: 11, fontWeight: "600", color: on ? colors.bg : colors.muted, textTransform: "capitalize" }}>{d === today ? "hoje" : weekdayShort(d)}</Text>
-                  <Text style={{ fontFamily: fonts.display, fontSize: 17, color: on ? colors.bg : colors.text }}>{dayNumber(d)}</Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-          {slots.isPending ? <Text variant="small">Buscando horários…</Text> : null}
-          {slots.error ? <Banner tone="error">{slots.error.message}</Banner> : null}
-          {chosen && chosen.slots.length === 0 ? <Text variant="small">Sem horário livre neste dia.</Text> : null}
-          <View style={styles.slots}>
-            {chosen?.slots.map((s) => {
-              const on = s.startsAt === startsAt;
-              return (
-                <Pressable key={s.startsAt} testID={`na-slot-${s.time}`} role="radio" aria-checked={on} onPress={() => setStartsAt(s.startsAt)} style={[styles.slot, on && styles.slotOn]}>
-                  <Text style={{ fontWeight: "700", fontSize: 14, color: on ? colors.onAccent : colors.text }}>{s.time}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <SlotPicker days={days} today={today} date={date} onDate={setDate} slots={slots} value={startsAt} onChange={setStartsAt} fit={fit} onFit={setFit} testID="na" />
           {chosen ? (
             <Text variant="small" testID="na-summary">
               {chosen.durationMinutes} min · {formatBRL(chosen.totalPriceCents)}
@@ -177,11 +157,6 @@ export default function NewAppointment() {
 }
 
 const styles = StyleSheet.create({
-  day: { width: 52, minHeight: 56, alignItems: "center", justifyContent: "center", borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, gap: 1 },
-  dayOn: { backgroundColor: colors.cream, borderColor: colors.cream },
-  slots: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  slot: { minWidth: 72, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong },
-  slotOn: { backgroundColor: colors.accent, borderColor: colors.accent },
   picked: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.md, backgroundColor: colors.surfaceRaised },
   result: { padding: space.md, borderRadius: radius.md, backgroundColor: colors.surfaceRaised, gap: 2 },
 });

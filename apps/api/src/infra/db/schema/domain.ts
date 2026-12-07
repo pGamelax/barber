@@ -321,6 +321,8 @@ export const appointments = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => users.id),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** Última remarcação (ADR-055): os lembretes contam a antecedência a partir daqui. */
+    rescheduledAt: timestamp("rescheduled_at", { withTimezone: true }),
     cancelledBy: uuid("cancelled_by").references(() => users.id),
     cancellationReason: text("cancellation_reason"),
     createdAt,
@@ -574,10 +576,12 @@ export const appointmentReminders = pgTable(
       .notNull()
       .references(() => organizations.id),
     kind: text("kind").notNull(),
+    /** Horário a que o lembrete se refere: remarcado, o novo horário ganha os próprios lembretes (ADR-055). */
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    primaryKey({ name: "appointment_reminders_pkey", columns: [t.appointmentId, t.kind] }),
+    primaryKey({ name: "appointment_reminders_pkey", columns: [t.appointmentId, t.kind, t.startsAt] }),
     foreignKey({
       name: "appointment_reminders_appointment_fk",
       columns: [t.appointmentId, t.organizationId],

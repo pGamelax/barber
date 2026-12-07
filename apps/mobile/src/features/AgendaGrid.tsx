@@ -1,14 +1,17 @@
 import { APPOINTMENT_STATUS_LABEL, formatBRL, type AgendaAppointment, type AgendaBarber } from "@barber/shared";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import { PanResponder, Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { photoUrl } from "@/lib/config";
 import { Avatar, colors, fonts, space, Text } from "@/ui";
 
 /**
  * Agenda do dia em grade (computador): um profissional por coluna, horas nas linhas, blocos
  * do tamanho do atendimento, fora do expediente escurecido e linha de "agora". Trechos livres
- * são clicáveis para agendar ali.
+ * são clicáveis para agendar ali. Agendamentos que podem ser remarcados se arrastam para outro
+ * horário ou profissional (ADR-055); a confirmação fica com quem usa a grade (`onMove`).
  */
 const HOUR = 64;
+const SNAP = 15;
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 const LOOK: Record<AgendaAppointment["status"], { bg: string; border: string; meta: string; name: string; dashed?: boolean; strike?: boolean }> = {
@@ -25,6 +28,7 @@ export function AgendaGrid({
   selectedId,
   onOpen,
   onFree,
+  onMove,
 }: {
   barbers: AgendaBarber[];
   /** Minutos desde 0h no fuso da barbearia, só quando o dia mostrado é hoje. */
@@ -32,7 +36,17 @@ export function AgendaGrid({
   selectedId: string | null;
   onOpen: (a: AgendaAppointment) => void;
   onFree?: (barberId: string, start: string) => void;
+  /** Soltou um agendamento arrastado: profissional de destino e minutos de deslocamento. */
+  onMove?: (a: AgendaAppointment, barberId: string, deltaMinutes: number) => void;
 }) {
+  const [colWidth, setColWidth] = useState(200);
+  const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null);
+  const onColLayout = (e: LayoutChangeEvent) => setColWidth(e.nativeEvent.layout.width || 200);
+  const moveOf = (barberIndex: number, d: { dx: number; dy: number }) => {
+    const target = Math.min(barbers.length - 1, Math.max(0, barberIndex + Math.round(d.dx / colWidth)));
+    const minutes = Math.round(((d.dy / HOUR) * 60) / SNAP) * SNAP;
+    return { target, minutes };
+  };
   // Janela: 8h às 19h, alargada para caber expediente e atendimentos fora dela.
   const all = barbers.flatMap((b) => [...b.working, ...b.appointments.map((a) => ({ start: a.startTime, end: a.endTime }))]);
   const first = Math.min(8, ...all.map((r) => Math.floor(toMin(r.start) / 60)));
@@ -83,7 +97,7 @@ export function AgendaGrid({
             ) : null}
           </View>
 
-          {barbers.map((b) => {
+          {barbers.map((b, bi) => {
             // Fora do expediente: tudo que não está em `working`.
             const closed: { s: number; e: number }[] = [];
             let cursor = first * 60;
@@ -93,7 +107,7 @@ export function AgendaGrid({
             }
             if (cursor < last * 60) closed.push({ s: cursor, e: last * 60 });
             return (
-              <View key={b.id} style={[styles.col, { height }]}>
+              <View key={b.id} style={[styles.col, { height }, drag && b.appointments.some((x) => x.id === drag.id) && { zIndex: 5 }]} onLayout={bi === 0 ? onColLayout : undefined}>
                 {hours.map((h) => (
                   <View key={h} style={[styles.hourLine, { top: (h - first) * HOUR }]} />
                 ))}
@@ -141,7 +155,9 @@ export function AgendaGrid({
                   const h = Math.max(top(toMin(a.endTime)) - top(s) - 3, 26);
                   const on = a.id === selectedId;
                   const roomy = h >= 54;
-                  return (
+                  const dragging = drag?.id === a.id ? drag : null;
+                  const preview = dragging ? moveOf(bi, dragging) : null;
+                  const block = (
                     <Pressable
                       key={a.id}
                       testID={`appt-${a.customer.name}-${a.startTime}`}
@@ -176,6 +192,32 @@ export function AgendaGrid({
                       ) : null}
                     </Pressable>
                   );
+                  if (!onMove || !a.canReschedule) return block;
+                  return (
+                    <Draggable
+                      key={a.id}
+                      onDrag={(dx, dy) => setDrag({ id: a.id, dx, dy })}
+                      onDrop={(dx, dy) => {
+                        setDrag(null);
+                        const m = moveOf(bi, { dx, dy });
+                        if (m.minutes !== 0 || m.target !== bi) onMove(a, barbers[m.target]!.id, m.minutes);
+                      }}
+                      style={[
+                        StyleSheet.absoluteFill,
+                        dragging && { zIndex: 10, transform: [{ translateX: preview!.target * colWidth - bi * colWidth }, { translateY: (preview!.minutes / 60) * HOUR }] },
+                      ]}
+                    >
+                      {block}
+                      {dragging ? (
+                        <View pointerEvents="none" style={[styles.dragTag, { top: top(s) - 22 }]}>
+                          <Text style={{ fontSize: 12, fontWeight: "700", color: colors.onAccent }}>
+                            {clock(s + preview!.minutes)}
+                            {preview!.target !== bi ? ` · ${barbers[preview!.target]!.displayName}` : ""}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </Draggable>
+                  );
                 })}
 
                 {showNow ? <View pointerEvents="none" style={[styles.nowLine, { top: top(nowMin!) }]} /> : null}
@@ -188,7 +230,31 @@ export function AgendaGrid({
   );
 }
 
+const clock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(((m % 60) + 60) % 60).padStart(2, "0")}`;
+
+/** Camada que arrasta o bloco: só assume o toque depois de mover alguns pixels (o clique continua abrindo). */
+function Draggable({ children, onDrag, onDrop, style }: { children: React.ReactNode; onDrag: (dx: number, dy: number) => void; onDrop: (dx: number, dy: number) => void; style: object }) {
+  const cb = useRef({ onDrag, onDrop });
+  cb.current = { onDrag, onDrop };
+  const pan = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+      onPanResponderMove: (_, g) => cb.current.onDrag(g.dx, g.dy),
+      onPanResponderRelease: (_, g) => cb.current.onDrop(g.dx, g.dy),
+      onPanResponderTerminate: () => cb.current.onDrop(0, 0),
+    }),
+  ).current;
+  return (
+    <View style={style} pointerEvents="box-none">
+      <View {...pan.panHandlers} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+        {children}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  dragTag: { position: "absolute", left: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: colors.accent },
   headRow: { flexDirection: "row", borderBottomWidth: 1, borderColor: colors.line },
   head: { flex: 1, minWidth: 200, flexDirection: "row", alignItems: "center", gap: space.sm, paddingHorizontal: space.md, height: 60, borderLeftWidth: 1, borderColor: colors.line },
   hourLabel: { position: "absolute", right: 10, fontSize: 12, lineHeight: 16, color: colors.muted },

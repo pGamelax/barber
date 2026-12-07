@@ -7,6 +7,7 @@
 
 | Data | Evento |
 |---|---|
+| 2026-12-06 | Entrega B: remarcar (arrastar na grade ou pelo detalhe, outro horário e/ou profissional) e encaixe fora do expediente, sem nunca sobrepor cliente; aviso ao cliente e lembretes do novo horário (ADR-055) |
 | 2026-12-06 | Fase 5 (gestão do dono, antes do lançamento) planejada: caixa, faturamento e relatórios, comissões, despesas, pacotes/clube, fidelidade. Entrega 1: caixa — receber no detalhe do agendamento (forma, desconto, gorjeta), estorno com motivo, aba Financeiro com o caixa do dia e fechamento (ADR-054) |
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
@@ -44,6 +45,13 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Entrega B — Remarcar e encaixe (ADR-055)
+- [x] API: remarcar (mesmos serviços e preço, trava do profissional de destino), horários para remarcar, encaixe ao agendar e remarcar
+- [x] Banco: `appointments.rescheduled_at`; lembretes por horário (`appointment_reminders.starts_at` na chave), migration 0024
+- [x] Cliente avisado (e-mail "Horário remarcado" e push)
+- [x] Gestão: arrastar na grade com confirmação; "Remarcar" no detalhe; interruptor "Encaixe" ao agendar e remarcar
+- [x] Testes: `reschedule.test.ts` (regras, encaixe, permissões, isolamento, aviso, lembretes); e2e web (arrastar e remarcar com encaixe)
 
 ### Fase 5, entrega 1 — Caixa (ADR-054)
 - [x] Banco: `payments` (forma, bruto, desconto, valor, gorjeta, estorno) e `cash_closings`, com RLS forçada e um recebimento válido por agendamento

@@ -28,7 +28,7 @@ export const agendaAppointment = z.object({
   startTime: z.string(),
   endTime: z.string(),
   customer: z.object({ id: z.uuid(), name: z.string(), phone: z.string().nullable() }),
-  services: z.array(z.object({ name: z.string(), durationMinutes: z.number(), priceCents: z.number() })),
+  services: z.array(z.object({ serviceId: z.uuid(), name: z.string(), durationMinutes: z.number(), priceCents: z.number() })),
   totalPriceCents: z.number(),
   notes: z.string().nullable(),
   /** Status para os quais quem pediu pode mudar este agendamento agora. */
@@ -37,6 +37,8 @@ export const agendaAppointment = z.object({
   payment: paymentSummary.nullable(),
   /** Quem pediu pode receber agora (concluir e receber, ou receber um concluído sem pagamento). */
   canReceive: z.boolean(),
+  /** Dono/gerente, ainda não começou e não está encerrado (ADR-055). */
+  canReschedule: z.boolean(),
 });
 export type AgendaAppointment = z.infer<typeof agendaAppointment>;
 
@@ -73,6 +75,8 @@ export const slotsQuery = z.object({
     .string()
     .transform((v) => v.split(",").filter(Boolean))
     .pipe(z.array(z.uuid()).min(1, "escolha ao menos um serviço").max(5)),
+  /** Encaixe (ADR-055): horários fora do expediente, do almoço e de bloqueios, nunca sobre outro cliente. */
+  fit: z.enum(["0", "1"]).optional(),
 });
 export const slotsOutput = z.object({
   durationMinutes: z.number(),
@@ -92,6 +96,8 @@ export const createAppointmentInput = z
     barberId: z.uuid(),
     serviceIds: z.array(z.uuid()).min(1, "escolha ao menos um serviço").max(5),
     startsAt: instant,
+    /** Encaixe: aceita horário fora do expediente (ADR-055). */
+    fit: z.boolean().optional(),
     customer: z.union([z.object({ id: z.uuid() }).strict(), newCustomer.strict()]),
     notes: z
       .string()
@@ -104,6 +110,13 @@ export const createAppointmentInput = z
   .strict()
   .refine((v) => new Set(v.serviceIds).size === v.serviceIds.length, { message: "serviço repetido", path: ["serviceIds"] });
 export type CreateAppointmentInput = z.input<typeof createAppointmentInput>;
+
+/** Remarcar (ADR-055): novo profissional e/ou horário, mesmos serviços e preço. */
+export const rescheduleInput = z
+  .object({ barberId: z.uuid(), startsAt: instant, fit: z.boolean().optional() })
+  .strict();
+export type RescheduleInput = z.infer<typeof rescheduleInput>;
+export const rescheduleSlotsQuery = z.object({ date: isoDate, barberId: z.uuid(), fit: z.enum(["0", "1"]).optional() });
 
 export const updateAppointmentStatusInput = z
   .object({
