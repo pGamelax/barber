@@ -12,6 +12,7 @@
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | E-mail confirmado obrigatório de verdade: fora dos testes a API ignora REQUIRE_EMAIL_VERIFICATION=false, recusa sessões de contas sem confirmação (403 EMAIL_NOT_VERIFIED) e os dois apps encerram essas sessões |
 | 2026-12-06 | Gestão no computador: agenda em grade (um profissional por coluna, horas nas linhas, linha de agora, fora do expediente escurecido, clique no livre agenda naquele horário) com detalhe no painel ao lado; botões e campos mais compactos em tela larga |
 | 2026-12-06 | Agendamento do cliente em passos (celular e computador): 1. profissional → 2. serviço → 3. dia e horário → 4. confirmar; horários por período, resumo com "Trocar"; no computador, resumo fixo à direita |
 | 2026-12-06 | Assistente de configuração do dono: depois de criar a barbearia, 5 passos em tela cheia (endereço e localização, serviços, quem atende, horários, publicar), retomável pelo início |

@@ -6,9 +6,10 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { authClient } from "@/lib/auth-client";
 import { colors, KeyboardRoot } from "@/ui";
 
 /**
@@ -31,6 +32,7 @@ export default function RootLayout() {
       <KeyboardRoot>
         <QueryClientProvider client={queryClient}>
           <StatusBar style="light" />
+          <UnverifiedSignOut />
           {fontsLoaded || fontError ? (
             <Stack
               screenOptions={{
@@ -54,4 +56,13 @@ export default function RootLayout() {
       </KeyboardRoot>
     </SafeAreaProvider>
   );
+}
+
+/** Sessão sem e-mail confirmado não vale: encerra (entrar de novo pede a confirmação). */
+function UnverifiedSignOut() {
+  const { data: session } = authClient.useSession();
+  useEffect(() => {
+    if (session && session.user.emailVerified === false) void authClient.signOut();
+  }, [session]);
+  return null;
 }

@@ -25,7 +25,10 @@ const envSchema = z.object({
         .map((s) => s.trim())
         .filter(Boolean),
     ),
-  /** Exige verificação de e-mail para login (desligado só em testes até o envio de e-mail existir). */
+  /**
+   * Exige e-mail confirmado para entrar. Só os testes automatizados podem desligar: fora de
+   * NODE_ENV=test o valor é sempre true, mesmo que o .env diga false (loadEnv avisa).
+   */
   REQUIRE_EMAIL_VERIFICATION: z
     .enum(["true", "false"])
     .default("true")
@@ -49,5 +52,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     const issues = parsed.error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Configuração inválida:\n${issues}`);
   }
-  return parsed.data;
+  const env = parsed.data;
+  if (env.NODE_ENV !== "test" && !env.REQUIRE_EMAIL_VERIFICATION) {
+    console.warn("REQUIRE_EMAIL_VERIFICATION=false ignorado: fora dos testes o e-mail confirmado é obrigatório. Mude para true no .env.");
+    env.REQUIRE_EMAIL_VERIFICATION = true;
+  }
+  return env;
 }

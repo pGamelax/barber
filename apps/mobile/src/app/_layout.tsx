@@ -6,7 +6,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { authClient } from "@/lib/auth-client";
@@ -37,6 +37,9 @@ export default function RootLayout() {
  */
 function RootNavigator() {
   const { data: session, isPending } = authClient.useSession();
+  useEffect(() => {
+    if (session && session.user.emailVerified === false) void authClient.signOut();
+  }, [session]);
   // Fonte dos títulos (ADR-041). Se falhar, segue com a fonte do sistema.
   const [fontsLoaded, fontError] = useFonts({
     SpaceGrotesk_600SemiBold,
@@ -61,7 +64,10 @@ function RootNavigator() {
       </View>
     );
   }
-  const signedIn = !!session;
+  // Só conta como logado com o e-mail confirmado. Uma sessão sem confirmação (aberta quando a
+  // exigência estava desligada) é encerrada: entrar de novo leva à tela de confirmar o e-mail.
+  const unverified = !!session && session.user.emailVerified === false;
+  const signedIn = !!session && !unverified;
   return (
     <Stack
       screenOptions={{

@@ -222,3 +222,32 @@ describe("bootstrap de SUPER_ADMIN", () => {
     await expect(grantPlatformAdmin(testUrls.migrator, "nao-existe@teste.dev")).rejects.toThrow(/não encontrado/);
   });
 });
+
+describe("e-mail confirmado é obrigatório", () => {
+  it("sessão de conta que perdeu a confirmação não acessa nada (403 EMAIL_NOT_VERIFIED)", async () => {
+    const { email, userId } = await signUp();
+    await verifyEmail(email);
+    const login = await signIn(email);
+    expect(login.statusCode, login.body).toBe(200);
+    const cookie = cookieFrom(login);
+    expect((await app.inject({ url: "/v1/me/contexts", headers: { cookie } })).statusCode).toBe(200);
+    // Ex.: sessão aberta quando a exigência estava desligada no .env.
+    await su.query(`update users set email_verified = false where id = $1`, [userId]);
+    const res = await app.inject({ url: "/v1/me/contexts", headers: { cookie } });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe("EMAIL_NOT_VERIFIED");
+  });
+
+  it("fora dos testes, REQUIRE_EMAIL_VERIFICATION=false no .env é ignorado", () => {
+    const base = { DATABASE_URL: testUrls.app, API_PUBLIC_URL: "http://localhost:3333", BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-123", LOG_LEVEL: "silent" };
+    const warn = console.warn;
+    console.warn = () => undefined;
+    try {
+      expect(loadEnv({ ...base, NODE_ENV: "development", REQUIRE_EMAIL_VERIFICATION: "false" }).REQUIRE_EMAIL_VERIFICATION).toBe(true);
+      expect(loadEnv({ ...base, NODE_ENV: "production", REQUIRE_EMAIL_VERIFICATION: "false" }).REQUIRE_EMAIL_VERIFICATION).toBe(true);
+      expect(loadEnv({ ...base, NODE_ENV: "test", REQUIRE_EMAIL_VERIFICATION: "false" }).REQUIRE_EMAIL_VERIFICATION).toBe(false);
+    } finally {
+      console.warn = warn;
+    }
+  });
+});
