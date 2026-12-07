@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { addDays, dayNumber, todayIn, useCreateAppointment, useCustomerSearch, useSlots, weekdayShort } from "@/features/agenda";
+import { useCustomer } from "@/features/customers";
 import { useOrganization } from "@/features/organizations";
 import { useServices } from "@/features/services";
 import { goBack } from "@/features/session";
@@ -13,7 +14,7 @@ import { Banner, Button, ChoiceChips, colors, fonts, MultiChips, radius, Screen,
 
 /** Agendamento pela equipe (dono e gerente): serviços → profissional → dia → horário → cliente. */
 export default function NewAppointment() {
-  const params = useLocalSearchParams<{ orgId: string; data?: string; barberId?: string; hora?: string }>();
+  const params = useLocalSearchParams<{ orgId: string; data?: string; barberId?: string; hora?: string; clienteId?: string }>();
   const { orgId } = params;
   const org = useOrganization(orgId);
   const services = useServices(orgId);
@@ -38,6 +39,11 @@ export default function NewAppointment() {
   const currentBarber = able.some((b) => b.id === barberId) ? barberId : able.length === 1 ? able[0]!.id : null;
   const slots = useSlots(orgId, { date, barberId: currentBarber, serviceIds });
   const search = useCustomerSearch(orgId, picked ? "" : query);
+  // Aberto pela ficha do cliente ("Agendar"): o cliente já vem escolhido.
+  const fromCard = useCustomer(orgId, params.clienteId);
+  useEffect(() => {
+    if (fromCard.data && !picked) setPicked({ id: fromCard.data.id, fullName: fromCard.data.fullName, phone: fromCard.data.phone, email: fromCard.data.email });
+  }, [fromCard.data]);
   const days = useMemo(() => Array.from({ length: 21 }, (_, i) => addDays(today, i)), [today]);
 
   // A hora sugerida pela agenda (toque num trecho livre) é escolhida quando aparece na lista.

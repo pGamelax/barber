@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-06
-**Fase atual:** FASE 3 — Agenda e agendamento pelo link — **em andamento** (entrega 3 de 3 em andamento). Fase 2 encerrada em 2026-12-06. Fase 1 encerrada em 2026-12-06.
+**Fase atual:** FASE 4 — Assinatura SaaS + avisos e lembretes — **em andamento** (entrega 1 de 3). Fase 3 encerrada em 2026-12-06. Fase 2 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -13,6 +13,7 @@
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
 | 2026-12-06 | Fase 4 aprovada (assinatura + avisos). Entrega 1: lembretes por e-mail 24 h e 2 h antes (ADR-051). Cobrança por profissional e Asaas aprovados |
+| 2026-12-06 | Fase 3, entrega 3c: aba Clientes na gestão — busca, ficha com observações e histórico, cadastro e edição; barbeiro vê só quem atendeu (ADR-050). Conta única entre os apps aprovada (P-32) |
 | 2026-12-06 | E-mail confirmado obrigatório de verdade: fora dos testes a API ignora REQUIRE_EMAIL_VERIFICATION=false, recusa sessões de contas sem confirmação (403 EMAIL_NOT_VERIFIED) e os dois apps encerram essas sessões |
 | 2026-12-06 | Gestão no computador: agenda em grade (um profissional por coluna, horas nas linhas, linha de agora, fora do expediente escurecido, clique no livre agenda naquele horário) com detalhe no painel ao lado; botões e campos mais compactos em tela larga |
 | 2026-12-06 | Agendamento do cliente em passos (celular e computador): 1. profissional → 2. serviço → 3. dia e horário → 4. confirmar; horários por período, resumo com "Trocar"; no computador, resumo fixo à direita |

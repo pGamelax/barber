@@ -13,7 +13,8 @@ export default function OrgLayout() {
   const org = useOrganization(orgId);
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
-  const hidden = org.data?.myRole === "barber" ? ["clientes", "equipe"] : [];
+  // Barbeiro vê a aba Clientes só com quem já atendeu (P-21, ADR-050).
+  const hidden = org.data?.myRole === "barber" ? ["equipe"] : [];
 
   useEffect(() => {
     if (org.data) void saveLastOrg(org.data.id);
