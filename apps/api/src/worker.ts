@@ -15,6 +15,8 @@ import { runMaintenance } from "./modules/notifications/maintenance-job.js";
 import { runReminders } from "./modules/notifications/reminder-job.js";
 import { makePushHandler, type PushJobData } from "./modules/notifications/push-job.js";
 import { ExpoPushSender } from "./infra/push/expo.js";
+import { HttpAsaasClient } from "./infra/billing/asaas.js";
+import { makeBillingHandler, syncBillingValues } from "./modules/billing/worker.js";
 
 /**
  * Processo worker (ADR-019, ADR-028): relay do outbox + consumidores das filas pg-boss.
@@ -69,6 +71,15 @@ await boss.work<PushJobData>(
   { batchSize: 10, pollingIntervalSeconds: 1 },
   makePushHandler({ sender: new ExpoPushSender(env.EXPO_ACCESS_TOKEN), pool, log }),
 );
+await boss.work<{ billingEventId?: string }>(QUEUES.billing.name, { batchSize: 5, pollingIntervalSeconds: 2 }, makeBillingHandler({ pool, log }));
+if (env.ASAAS_API_KEY && env.BILLING_BASE_CENTS !== undefined && env.BILLING_PER_BARBER_CENTS !== undefined) {
+  const asaas = new HttpAsaasClient(env.ASAAS_API_KEY, env.ASAAS_ENV);
+  const cfg = { baseCents: env.BILLING_BASE_CENTS, perBarberCents: env.BILLING_PER_BARBER_CENTS };
+  await boss.work(QUEUES.billingSync.name, async () => {
+    await syncBillingValues(pool, asaas, cfg, log);
+  });
+  await boss.schedule(QUEUES.billingSync.name, "23 5 * * *", {}, { tz: env.TZ_MAINTENANCE });
+}
 await boss.work(QUEUES.reminders.name, async () => {
   await runReminders(pool, log);
 });

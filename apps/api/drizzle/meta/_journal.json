@@ -141,6 +141,20 @@
       "when": 1796606475963,
       "tag": "0019_push_tokens_security",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796608604132,
+      "tag": "0020_billing_asaas",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796608604859,
+      "tag": "0021_billing_asaas_security",
+      "breakpoints": true
     }
   ]
 }

@@ -457,6 +457,12 @@ try {
   // Fase 3, entrega 3: o dono publica a página e pega o link (ADR-048).
   const agendaUrl = page.url();
   await tab(page, "mais");
+  // Fase 4: assinatura (sem Asaas configurado no e2e: teste grátis e "em breve").
+  await (await byTestId(page, "go-billing")).click();
+  if (!(await (await byTestId(page, "billing-status")).textContent())?.includes("Teste grátis · 14 dias restantes")) throw new Error("situação da assinatura");
+  await byTestId(page, "billing-soon");
+  await page.goBack();
+  step("assinatura: teste grátis com os dias restantes; sem Asaas configurado, 'em breve'");
   await (await byTestId(page, "go-page")).click();
   await page.waitForFunction(() => document.querySelector('[data-testid="publication-status"]')?.textContent === "Fora do ar", null, { timeout: 10_000 });
   await page.waitForFunction(() => document.querySelector('[data-testid="check-location"]')?.getAttribute("aria-label")?.endsWith("pendente"), null, { timeout: 5_000 });
@@ -554,7 +560,7 @@ try {
   await (await byTestId(page, "cust-edit")).click();
   await (await byTestId(page, "cust-phone")).fill("11 95555-0000");
   await (await byTestId(page, "cust-save")).click();
-  await page.getByText("11 95555-0000").filter({ visible: true }).waitFor();
+  await page.getByText("11 95555-0000", { exact: true }).filter({ visible: true }).first().waitFor();
   await page.screenshot({ path: `${SHOTS}16c-clientes-desktop.png` });
   step("aba Clientes: busca, ficha ao lado com 'Usa o app', observações salvas e telefone editado");
   await (await byTestId(page, "new-customer")).click();

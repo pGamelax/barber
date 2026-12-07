@@ -9,6 +9,17 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-053 — Assinatura da barbearia pelo Asaas (valor base + por profissional)
+**Status:** Aprovada (2026-12-06, Fase 4, entrega 3; P-01 Asaas e P-11 por profissional aprovados; valores ainda a definir)
+**Preço:** `BILLING_BASE_CENTS + BILLING_PER_BARBER_CENTS × profissionais ativos` (mínimo 1), mensal. Sem chave do Asaas ou sem preços configurados, a assinatura aparece como "em breve" (nada de valor inventado).
+**Assinar (só o dono):** CPF ou CNPJ (dígitos verificadores conferidos; o Asaas exige) → cliente no Asaas (`externalReference` = barbearia) → assinatura mensal com `billingType: UNDEFINED` (a página de pagamento do Asaas oferece Pix, boleto e cartão), primeira cobrança no fim do teste grátis → a API devolve a página da cobrança. Cada passo é gravado antes do próximo; repetir não cria outra assinatura (devolve a cobrança em aberto). 400 do Asaas vira erro de campo com a mensagem dele; o resto, `502 BILLING_PROVIDER_ERROR`.
+**Webhook:** `POST /v1/webhooks/asaas`. O Asaas não assina o corpo: confere o token do cabeçalho `asaas-access-token` em tempo constante; sem token configurado, recusa (503). `app.billing_record_event()` grava o evento pela chave `id` (reentregas ignoradas, entrega "ao menos uma vez") e agenda o processamento no outbox na mesma transação; responde 200 rápido.
+**Processamento (worker, fila `billing`):** pago (`PAYMENT_CONFIRMED`/`RECEIVED`) → ativa até um mês depois do vencimento; vencido (`PAYMENT_OVERDUE`) → atrasada com 7 dias de carência (P-12); nova cobrança → guarda a página para "Pagar agora"; assinatura removida/inativada → cancelada. `paid_through` guarda o vencimento pago mais recente: evento de cobrança mais antiga não regride o estado. Tudo na auditoria.
+**Valor acompanha a equipe:** tarefa diária (fila `billing-sync`) recalcula e, se mudou, atualiza a assinatura no Asaas (inclusive a cobrança em aberto).
+**Sem assinatura válida (P-12):** a página sai do ar (regra que já existia em `app.published_org_ids()`) e o painel fica só leitura: qualquer escrita em `/v1/orgs/:id` responde `402 SUBSCRIPTION_REQUIRED`, menos a própria assinatura. Dados preservados.
+**Apps:** Mais › Assinatura (situação, preço detalhado, assinar, pagar agora); selo e aviso no início (teste acabando, atrasada, vencida). Nos apps de celular (iPhone e Android) só a situação, sem preço nem botão: a assinatura é vendida pela web (P-03).
+**Segurança:** chave e token só no `.env`; `billing_events` com RLS forçada, sem acesso direto da API.
+
 ### ADR-052 — Push no celular (Expo) para cliente e barbearia
 **Status:** Aprovada (2026-12-06, Fase 4, entrega 2; canal escolhido pelo responsável)
 **Avisos:** cliente: horário confirmado, cancelado pela barbearia (com motivo) e os lembretes de 24 h e 2 h (junto do e-mail, ADR-051). Barbearia (dono, gerentes e o profissional do horário, se tiver conta; nunca quem fez a ação): agendamento novo, pedido para confirmar e cancelamento pelo cliente. Tocar no aviso abre a tela (agenda do dia, Meus horários, página da barbearia).
@@ -301,7 +312,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-04 | Cancelamento e estorno | **Cancelamento aprovado (ADR-043):** janela padrão de 2 h, configurável. Estorno (integral dentro da janela) fica para a Fase 5 | 🟡 Fase 5 (estorno) |
 | P-01 | Gateway de pagamento | **Aprovado (2026-12-06): Asaas** — assinaturas com cartão, boleto e Pix (inclusive Pix Automático), webhooks, sandbox e nota fiscal automática. Falta criar a conta (sandbox) | ✅ Fase 4 |
 | P-02 | Quem recebe o pagamento do cliente | A barbearia diretamente (subconta/split); validar com contador/jurídico | 🟡 Fase 5 |
-| P-12 | Inadimplência | Carência de 7 dias; depois oculto no marketplace, sem agendamento online, painel somente leitura; dados preservados | 🟡 Fase 5 |
+| P-12 | Inadimplência | **Implementada como recomendação (ADR-053), confirmar:** 7 dias de carência após o vencimento; depois página fora do ar e painel só leitura (assinatura sempre acessível); dados preservados. Teste grátis vencido sem assinatura: o mesmo | 🟡 confirmar |
 | P-18 | Preço/duração por profissional | Pós-MVP | Pós-MVP |
 | P-25 | Monitoramento de erros | Sentry (API, worker, apps) | 🟡 Fase 1 (recomendado) / 7 |
 | P-26 | E2E mobile | Maestro | 🟡 Fase 7 |

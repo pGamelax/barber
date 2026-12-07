@@ -20,6 +20,15 @@ export const QUEUES = {
     name: "push",
     options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, expireInSeconds: 60 },
   },
+  /** Assinatura (ADR-053): eventos do webhook do Asaas e atualização diária do valor. */
+  billing: {
+    name: "billing",
+    options: { retryLimit: 8, retryDelay: 60, retryBackoff: true, expireInSeconds: 120 },
+  },
+  billingSync: {
+    name: "billing-sync",
+    options: { retryLimit: 2, retryDelay: 600, expireInSeconds: 900 },
+  },
   /** Lembretes ao cliente (ADR-051): varredura a cada 5 min. */
   reminders: {
     name: "reminders",
@@ -40,6 +49,7 @@ export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]["name"];
 export const EVENT_ROUTES: Record<string, QueueName | undefined> = {
   "email.send": "email",
   "push.send": "push",
+  "billing.asaas_event": "billing",
   "organization.created": undefined,
 };
 

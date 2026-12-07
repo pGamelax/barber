@@ -60,6 +60,7 @@ export default function More() {
             }
             onPress={() => go("/horarios")}
           />
+          {!barber ? <MenuRow testID="go-billing" icon="check" title="Assinatura" hint="Teste grátis, plano e pagamento" onPress={() => go("/assinatura")} /> : null}
           <MenuRow
             testID="go-settings"
             icon="store"

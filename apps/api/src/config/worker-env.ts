@@ -21,6 +21,11 @@ const workerEnvSchema = z
     CLIENT_PUBLIC_URL: z.url().default("http://localhost:8082"),
     /** Opcional: token de acesso da Expo, se o envio de push exigir (Access token no expo.dev). */
     EXPO_ACCESS_TOKEN: z.string().optional(),
+    /** Assinatura (ADR-053): o worker atualiza o valor no Asaas quando muda o número de profissionais. */
+    ASAAS_API_KEY: z.string().optional(),
+    ASAAS_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+    BILLING_BASE_CENTS: z.coerce.number().int().positive().optional(),
+    BILLING_PER_BARBER_CENTS: z.coerce.number().int().min(0).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.RESEND_API_KEY) {
