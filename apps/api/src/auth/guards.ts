@@ -47,6 +47,11 @@ export function makeGuards(deps: AppDeps) {
   async function requireSession(request: FastifyRequest): Promise<void> {
     const result = await getSessionFromRequest(deps.auth, request);
     if (!result) throw errors.unauthenticated();
+    // Sessão de conta sem e-mail confirmado (aberta quando a exigência estava desligada, ou por
+    // um provedor que não confirma o e-mail): nada além do próprio login funciona.
+    if (deps.env.REQUIRE_EMAIL_VERIFICATION && !result.user.emailVerified) {
+      throw new AppError(ErrorCode.EMAIL_NOT_VERIFIED, 403, "Confirme seu e-mail pelo link que enviamos para continuar");
+    }
     request.actor = {
       userId: result.user.id,
       email: result.user.email,
