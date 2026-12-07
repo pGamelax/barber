@@ -9,6 +9,13 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-050 — Aba Clientes na gestão
+**Status:** Aprovada (2026-12-06, Fase 3, entrega 3c)
+**API:** `GET /v1/orgs/:orgId/customers/list` (busca por nome, telefone com 4+ dígitos e e-mail; ordem "mais recentes" = último ou próximo horário, senão o cadastro, ou A–Z; 50 por página), `GET/PATCH /v1/orgs/:orgId/customers/:id` e `POST /v1/orgs/:orgId/customers`. A busca rápida do agendamento (`GET /customers?q=`) continua como estava. Tudo no escopo `tenant` (RLS).
+**Quem vê o quê:** dono e gerente veem e editam todos. Barbeiro (P-21) vê só clientes com horário com ele; visitas, faltas, total e histórico contam só os atendimentos dele; e-mail oculto e fora da busca; não cadastra nem edita (403). Ficha de cliente que ele não atendeu → 404.
+**Regras:** telefone único por barbearia (`409 CUSTOMER_PHONE_TAKEN`, com o id de quem já tem, para o app avisar "Este telefone já é de …"). Auditoria `customer.create`/`customer.update` só com os nomes dos campos alterados, sem dados pessoais. Cliente com conta no app ("Usa o app") recebe os e-mails no endereço da conta.
+**App:** lista com busca e ordem; ficha com WhatsApp/Ligar/Agendar (abre o agendamento com o cliente escolhido), números, observações internas e histórico (próximos e anteriores). No computador, lista à esquerda e ficha à direita. A aba aparece também para o barbeiro.
+
 ### ADR-049 — E-mails de agendamento para o cliente e QR code do link
 **Status:** Aprovada (2026-12-06, Fase 3, entrega 3b)
 **Quando:** pedido recebido (barbearia confirma na mão), horário confirmado (automático, quando a equipe confirma um pedido ou quando a equipe marca para um cliente com conta), cancelado pela barbearia (com o motivo, se houver) e cancelado pelo próprio cliente. Concluir e falta não geram e-mail; horário que já passou também não.
@@ -256,7 +263,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
 | P-28 | Emulador do R2 em desenvolvimento/CI (**reaberta 2026-12-05**: o MinIO retirou as imagens Docker do Docker Hub e do Quay) | Decidir antes dos uploads da Fase 2. Candidatos: RustFS (compatível com S3, imagem Docker oficial) ou um bucket R2 de desenvolvimento separado (sem emulador, comportamento idêntico ao de produção; CI usaria o emulador). Nada no código depende disso hoje | 🟡 Fase 2 |
-| P-32 | Conta única ou separada entre o app da barbearia e o app do cliente | **Recomendação: conta única** (já é como funciona). A mesma pessoa pode ser dona/barbeiro e cliente de outras barbearias com um só login; o que cada app mostra vem do papel (membro da barbearia ou cliente), não de outra conta. E-mail confirmado é obrigatório nos dois (fora dos testes não dá para desligar). | 🟡 aguarda o responsável |
+| P-32 | Conta única ou separada entre o app da barbearia e o app do cliente | **Recomendação: conta única** (já é como funciona). A mesma pessoa pode ser dona/barbeiro e cliente de outras barbearias com um só login; o que cada app mostra vem do papel (membro da barbearia ou cliente), não de outra conta. E-mail confirmado é obrigatório nos dois (fora dos testes não dá para desligar). | ✅ aprovada (2026-12-06) |
 | P-31 | Política de exclusão de conta (LGPD) | **Implementada como recomendação, aguarda confirmação:** login recente (15 min); bloqueada se o usuário for o único proprietário de uma barbearia; usuário anonimizado; credenciais, sessões e 2FA apagados; registros de cliente nas barbearias perdem nome/contato/notas, mas o histórico de agendamentos fica (sem dados pessoais); perfil profissional fica sem vínculo com a conta. Validar com jurídico antes do lançamento | 🟡 antes do lançamento |
 | P-29 | Metas de recuperação (camadas 2 e 3 prontas: dump diário criptografado + teste semanal; PITR com WAL-G no lançamento) | RPO ≤ 5 min (WAL-G entrega ~1 min), RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |
 | P-15 | Domínios (testes: `clashdata.pro`, aprovado 2026-12-05) | Agora necessário para cookies e CORS: `api.<marca>`, `admin.<marca>`, `<marca>` (web pública), `cdn.<marca>` (R2). Em desenvolvimento, `localhost`. | 🟡 Fase 1 (admin) / Fase 3 |
@@ -270,7 +277,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-11 | Planos e limites | Planos iniciais e limites (trial já aprovado: 14 dias) | 🟡 Fase 5 |
 | P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff` (**em uso desde a entrega 3, ADR-039**), `barbers_can_manage_own_availability`, `barbers_can_block_time` (entram com os horários) | 🟡 Fase 2 |
 | P-09 | Geocodificação e mapas (**parcial, ADR-047:** ponto pelo GPS do dono; busca por raio pronta) | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
-| P-21 | Dados de clientes visíveis ao barbeiro | Nome, telefone e observações dos clientes com agendamento com ele | 🟡 Fase 2 |
+| P-21 | Dados de clientes visíveis ao barbeiro | **Implementada como recomendação (ADR-050), confirmar:** nome, telefone e observações dos clientes com agendamento com ele; números e histórico só dos atendimentos dele; sem e-mail; sem editar | 🟡 confirmar |
 | P-23 | OWNER ler auditoria da própria organização | Sim, somente leitura | 🟡 Fase 2 |
 | P-14 | Agendamento pela web pública | **Aprovado (ADR-043):** sim, pelo app do cliente em Expo exportado para web | ✅ Fase 3 |
 | P-07 | Vários serviços por agendamento | Sim, um profissional, em sequência | 🟡 Fase 4 |
