@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import {
   ErrorCode,
   type CustomerBookingInput,
@@ -24,6 +24,7 @@ import {
 } from "../../infra/db/schema/index.js";
 import { AppError, errors } from "../../shared/errors.js";
 import { insertAppointment } from "../appointments/index.js";
+import { isBlocked, recentNoShows } from "../no-shows/index.js";
 import { notifyCustomer, notifyStaff } from "../notifications/index.js";
 import {
   addDays,
@@ -314,7 +315,7 @@ export async function getPublicSlots(
 // ---------------------------------------------------------------- agendar
 
 const isUnique = (e: unknown, constraint: string) =>
-  (e as { code?: string; constraint?: string }).code === "23505" &&
+  (e as { code?: string } | undefined)?.code === "23505" &&
   (e as { constraint?: string }).constraint === constraint;
 const pgCode = (e: unknown) =>
   (e as { code?: string; cause?: { code?: string } }).code ??
@@ -403,6 +404,22 @@ export async function createCustomerBooking(
               eq(customers.userId, actor.userId),
             ),
           );
+        // Faltas (P-35): com o bloqueio ligado, quem faltou demais agenda falando com a barbearia.
+        if (plan.org.noShowBlockThreshold > 0) {
+          const phone = input.phone ?? mine?.phone ?? null;
+          const same = await tx
+            .select({ id: customers.id })
+            .from(customers)
+            .where(
+              and(
+                eq(customers.organizationId, plan.org.id),
+                or(eq(customers.userId, actor.userId), phone ? eq(customers.phone, phone) : sql`false`),
+              ),
+            );
+          const recent = await recentNoShows(tx, same.map((c) => c.id));
+          if (isBlocked(plan.org.noShowBlockThreshold, recent))
+            throw new AppError(ErrorCode.BOOKING_BLOCKED, 403, "Para agendar, fale direto com a barbearia.");
+        }
         let customerId = mine?.id;
         if (!customerId) {
           const [c] = await tx

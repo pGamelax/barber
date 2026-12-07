@@ -86,6 +86,7 @@ export default function Customers() {
                     .join(" · ")}
                 </Text>
               </View>
+              {c.noShows ? <Tag testID={`cust-noshows-${c.fullName}`}>{`${c.noShows} ${c.noShows === 1 ? "falta" : "faltas"}`}</Tag> : null}
               {c.nextAt ? <Tag tone="accent">{shortWithTime(c.nextAt)}</Tag> : null}
             </Pressable>
           );

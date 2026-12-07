@@ -100,6 +100,8 @@ export const organizations = pgTable(
     maxBookingDaysAhead: smallint("max_booking_days_ahead").notNull().default(30),
     cancellationWindowMinutes: integer("cancellation_window_minutes").notNull().default(120),
     autoConfirmAppointments: boolean("auto_confirm_appointments").notNull().default(true),
+    /** Faltas (nos últimos 90 dias) que bloqueiam o agendamento online; 0 = não bloqueia (P-35). */
+    noShowBlockThreshold: smallint("no_show_block_threshold").notNull().default(0),
     managersCanManageStaff: boolean("managers_can_manage_staff").notNull().default(true),
     barbersCanManageOwnAvailability: boolean("barbers_can_manage_own_availability").notNull().default(true),
     barbersCanBlockTime: boolean("barbers_can_block_time").notNull().default(true),
@@ -112,6 +114,7 @@ export const organizations = pgTable(
       sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(${t.slug}) between 3 and 60`,
     ),
     check("organizations_slot_interval", sql`${t.bookingSlotIntervalMinutes} between 5 and 120`),
+    check("organizations_no_show_threshold", sql`${t.noShowBlockThreshold} between 0 and 20`),
     check(
       "organizations_location",
       sql`(${t.latitude} is null and ${t.longitude} is null) or (${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180)`,
@@ -285,6 +288,8 @@ export const customers = pgTable(
     phone: text("phone"),
     email: text("email"),
     internalNotes: text("internal_notes"),
+    /** Dono liberou o agendamento online: faltas até aqui não contam para o bloqueio (P-35). */
+    noShowForgivenAt: timestamp("no_show_forgiven_at", { withTimezone: true }),
     createdAt,
     updatedAt,
   },

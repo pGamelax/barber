@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { dayLabel } from "@/features/agenda";
-import { useCustomer, useUpdateCustomer } from "@/features/customers";
+import { useCustomer, useForgiveNoShows, useUpdateCustomer } from "@/features/customers";
 import { phoneFromInput, phoneToDisplay } from "@/lib/format";
 import { Banner, Button, colors, fonts, LoadError, radius, space, Tag, Text, TextField } from "@/ui";
 
@@ -73,6 +73,7 @@ function Body({ orgId, c, canSchedule }: { orgId: string; c: CustomerDetail; can
         <Stat label="Cancelados" value={String(c.stats.cancelled)} />
         <Stat label="Total gasto" value={formatBRL(c.stats.spentCents)} />
       </View>
+      <NoShowBlock orgId={orgId} c={c} />
 
       {error ? <Banner tone="error">{error}</Banner> : null}
 
@@ -145,6 +146,28 @@ function ApptRow({ a, future }: { a: CustomerDetail["appointments"][number]; fut
         </Text>
       </View>
       <Tag tone={future ? "accent" : "neutral"}>{APPOINTMENT_STATUS_LABEL[a.status]}</Tag>
+    </View>
+  );
+}
+
+/** Faltas (P-35): bloqueio do agendamento online e "liberar". */
+function NoShowBlock({ orgId, c }: { orgId: string; c: CustomerDetail }) {
+  const forgive = useForgiveNoShows(orgId);
+  const b = c.bookingBlock;
+  if (!b || (!b.blocked && b.recentNoShows === 0)) return null;
+  if (!b.blocked)
+    return (
+      <Banner tone="info" testID="cust-noshow-warn">
+        {`Faltou ${b.recentNoShows} ${b.recentNoShows === 1 ? "vez" : "vezes"} nos últimos 90 dias.${b.threshold ? ` Com ${b.threshold}, o agendamento online é bloqueado.` : ""}`}
+      </Banner>
+    );
+  return (
+    <View style={{ gap: space.sm, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface }} testID="cust-blocked">
+      <Text style={{ fontWeight: "700", color: colors.danger }}>Agendamento online bloqueado</Text>
+      <Text variant="small">
+        {`Faltou ${b.recentNoShows} vezes nos últimos 90 dias. Pelo app e pelo link, aparece "fale direto com a barbearia". A equipe continua podendo agendar.`}
+      </Text>
+      <Button testID="cust-forgive" variant="secondary" label="Liberar agendamento online" onPress={() => forgive.mutate(c.id)} loading={forgive.isPending} />
     </View>
   );
 }

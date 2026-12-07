@@ -27,7 +27,8 @@ export const agendaAppointment = z.object({
   endsAt: instant,
   startTime: z.string(),
   endTime: z.string(),
-  customer: z.object({ id: z.uuid(), name: z.string(), phone: z.string().nullable() }),
+  /** `noShows`: faltas do cliente na barbearia (P-35). */
+  customer: z.object({ id: z.uuid(), name: z.string(), phone: z.string().nullable(), noShows: z.number().int() }),
   services: z.array(z.object({ name: z.string(), durationMinutes: z.number(), priceCents: z.number() })),
   totalPriceCents: z.number(),
   notes: z.string().nullable(),
@@ -113,5 +114,5 @@ export const updateAppointmentStatusInput = z
   .strict();
 
 export const customerSearchQuery = z.object({ q: z.string().trim().max(80).default("") });
-export const customerSummary = z.object({ id: z.uuid(), fullName: z.string(), phone: z.string().nullable(), email: z.string().nullable() });
+export const customerSummary = z.object({ id: z.uuid(), fullName: z.string(), phone: z.string().nullable(), email: z.string().nullable(), noShows: z.number().int() });
 export type CustomerSummary = z.infer<typeof customerSummary>;

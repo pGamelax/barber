@@ -49,6 +49,7 @@ type Form = {
   maxBookingDaysAhead: number;
   cancellationWindowMinutes: number;
   autoConfirmAppointments: boolean;
+  noShowBlockThreshold: number;
   managersCanManageStaff: boolean;
   barbersCanManageOwnAvailability: boolean;
   barbersCanBlockTime: boolean;
@@ -87,6 +88,7 @@ function toPayload(f: Form): { payload: Record<string, unknown>; phoneError?: st
 const INTERVALS = [10, 15, 20, 30, 45, 60].map((v) => ({ value: v, label: `${v} min` }));
 const NOTICES = [0, 30, 60, 120, 240, 1440].map((v) => ({ value: v, label: v === 0 ? "Sem mínimo" : minutesLabel(v) }));
 const DAYS_AHEAD = [7, 15, 30, 60, 90].map((v) => ({ value: v, label: `${v} dias` }));
+const NO_SHOW = [0, 2, 3, 4, 5].map((v) => ({ value: v, label: v === 0 ? "Não bloquear" : `Com ${v} faltas` }));
 const CANCEL = [0, 60, 120, 360, 720, 1440, 2880].map((v) => ({ value: v, label: v === 0 ? "Até a hora" : `${minutesLabel(v)} antes` }));
 
 export default function OrganizationSettings() {
@@ -281,6 +283,15 @@ export default function OrganizationSettings() {
         hint="Desligado, cada agendamento fica pendente até alguém da equipe confirmar."
         value={form.autoConfirmAppointments}
         onChange={(v) => set("autoConfirmAppointments", v)}
+        disabled={readOnly}
+      />
+      <ChoiceChips
+        testID="f-noshow"
+        label="Bloquear o agendamento online de quem falta"
+        hint="Conta as faltas dos últimos 90 dias. A pessoa vê “fale direto com a barbearia”; a equipe continua agendando, e você pode liberar na ficha do cliente."
+        value={form.noShowBlockThreshold}
+        options={NO_SHOW}
+        onChange={(v) => set("noShowBlockThreshold", v)}
         disabled={readOnly}
       />
     </Section>

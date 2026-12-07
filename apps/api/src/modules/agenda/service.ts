@@ -27,6 +27,7 @@ import {
 } from "../../infra/db/schema/index.js";
 import { AppError, errors } from "../../shared/errors.js";
 import { insertAppointment } from "../appointments/index.js";
+import { noShowCounts } from "../no-shows/index.js";
 import { notifyCustomer } from "../notifications/index.js";
 import {
   computeSlots,
@@ -278,6 +279,7 @@ export async function getAgenda(
         : [[], [], []];
       const now = Date.now();
       const fmt = (d: Date) => hhmm(localMinutes(d.getTime(), tz));
+      const faltas = await noShowCounts(tx, cus.map((c) => c.id));
 
       return {
         date,
@@ -341,6 +343,7 @@ export async function getAgenda(
                   id: a.customerId,
                   name: c?.name ?? "Cliente",
                   phone: c?.phone ?? null,
+                  noShows: faltas.get(a.customerId) ?? 0,
                 },
                 services: items.map((s) => ({
                   name: s.serviceName,
@@ -707,7 +710,8 @@ export async function searchCustomers(
         )
         .orderBy(asc(customers.fullName))
         .limit(20);
-      return rows;
+      const faltas = await noShowCounts(tx, rows.map((r) => r.id));
+      return rows.map((r) => ({ ...r, noShows: faltas.get(r.id) ?? 0 }));
     },
   );
 }

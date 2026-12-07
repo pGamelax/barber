@@ -4,7 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AppDeps } from "../../app.js";
 import { requireActor, requireTenant, type Guards } from "../../auth/guards.js";
-import { createCustomer, getCustomer, listCustomers, updateCustomer } from "./service.js";
+import { createCustomer, forgiveNoShows, getCustomer, listCustomers, updateCustomer } from "./service.js";
 
 const org = z.object({ orgId: z.string() });
 const one = z.object({ orgId: z.string(), id: z.uuid() });
@@ -31,6 +31,10 @@ export function customersRoutes(deps: AppDeps, guards: Guards) {
     );
     r.patch("/v1/orgs/:orgId/customers/:id", { onRequest: member, schema: { params: one, body: updateCustomerInput, response: { 200: customerDetail } } }, async (req) =>
       updateCustomer(deps.db, ctx(req), req.params.id, req.body),
+    );
+    // Faltas (P-35): liberar o agendamento online.
+    r.post("/v1/orgs/:orgId/customers/:id/forgive-no-shows", { onRequest: member, schema: { params: one, response: { 200: customerDetail } } }, async (req) =>
+      forgiveNoShows(deps.db, ctx(req), req.params.id),
     );
   };
 }
