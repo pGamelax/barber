@@ -285,6 +285,8 @@ export const customers = pgTable(
     phone: text("phone"),
     email: text("email"),
     internalNotes: text("internal_notes"),
+    /** Aniversário (entrega E): só dia e mês importam; o ano é opcional (1904 = sem ano). */
+    birthDate: date("birth_date", { mode: "string" }),
     createdAt,
     updatedAt,
   },

@@ -1,10 +1,10 @@
-import { createCustomerInput, customerDetail, customerListOutput, customerListQuery, updateCustomerInput } from "@barber/shared";
+import { createCustomerInput, customerDetail, customerInsightsOutput, customerInsightsQuery, customerListOutput, customerListQuery, updateCustomerInput } from "@barber/shared";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AppDeps } from "../../app.js";
 import { requireActor, requireTenant, type Guards } from "../../auth/guards.js";
-import { createCustomer, getCustomer, listCustomers, updateCustomer } from "./service.js";
+import { createCustomer, customerInsights, getCustomer, listCustomers, updateCustomer } from "./service.js";
 
 const org = z.object({ orgId: z.string() });
 const one = z.object({ orgId: z.string(), id: z.uuid() });
@@ -22,6 +22,10 @@ export function customersRoutes(deps: AppDeps, guards: Guards) {
     // Rota fixa antes de "/:id".
     r.get("/v1/orgs/:orgId/customers/list", { onRequest: member, schema: { params: org, querystring: customerListQuery, response: { 200: customerListOutput } } }, async (req) =>
       listCustomers(deps.db, ctx(req), req.query),
+    );
+    // Relacionamento (entrega E): sumidos e aniversariantes.
+    r.get("/v1/orgs/:orgId/customers/insights", { onRequest: member, schema: { params: org, querystring: customerInsightsQuery, response: { 200: customerInsightsOutput } } }, async (req) =>
+      customerInsights(deps.db, ctx(req), req.query.days),
     );
     r.get("/v1/orgs/:orgId/customers/:id", { onRequest: member, schema: { params: one, response: { 200: customerDetail } } }, async (req) =>
       getCustomer(deps.db, ctx(req), req.params.id),

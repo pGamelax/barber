@@ -604,6 +604,8 @@ try {
   await (await byTestId(page, "nc-submit")).click();
   await page.getByText("Este telefone já é de Joana Cliente").filter({ visible: true }).waitFor();
   await (await byTestId(page, "nc-phone")).fill("11 94444-3333");
+  const todaySpBirth = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  await (await byTestId(page, "nc-birth")).fill(`${todaySpBirth.slice(8, 10)}${todaySpBirth.slice(5, 7)}1990`);
   await (await byTestId(page, "nc-submit")).click();
   await page.getByTestId("cust-name-title").filter({ visible: true, hasText: "Carlos Balcão" }).waitFor({ timeout: 10_000 });
   await (await byTestId(page, "cust-schedule")).click();
@@ -611,6 +613,17 @@ try {
   await byTestId(page, "na-services-Barba");
   await page.getByText("Carlos Balcão").filter({ visible: true }).first().waitFor({ timeout: 10_000 });
   step("novo cliente: telefone repetido avisa de quem é; 'Agendar' na ficha abre o agendamento com ele escolhido");
+  // Entrega E: aniversariantes da semana com "Parabenizar" no WhatsApp; sumidos.
+  await tab(page, "clientes");
+  await (await byTestId(page, "cust-view-birthdays")).click();
+  const bday = await byTestId(page, "ins-Carlos Balcão");
+  if (!(await bday.textContent())?.includes("Hoje!")) throw new Error("aniversário de hoje");
+  await byTestId(page, "ins-wa-Carlos Balcão");
+  await page.screenshot({ path: `${SHOTS}16d-aniversarios-desktop.png` });
+  await (await byTestId(page, "cust-view-lapsed")).click();
+  await byTestId(page, "ins-days");
+  await (await byTestId(page, "cust-view-all")).click();
+  step("clientes: aniversariantes (com 'Hoje!' e Parabenizar) e sumidos");
   await tab(page, "agenda");
 
   const mineCard = await byTestId(page3, "mine-11:00");

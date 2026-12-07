@@ -40,6 +40,8 @@ export const customerDetail = z.object({
   /** Oculto (null) para o barbeiro. */
   email: z.string().nullable(),
   internalNotes: z.string().nullable(),
+  /** AAAA-MM-DD; ano 1904 = só dia e mês. */
+  birthDate: z.iso.date().nullable(),
   hasAccount: z.boolean(),
   createdAt: instant,
   stats: z.object({
@@ -79,14 +81,48 @@ const email = z
   .pipe(z.email("e-mail inválido").nullable())
   .nullable();
 
+/** Aniversário: data válida, no passado (ou ano 1904 quando só dia e mês). */
+const birthDate = z.iso
+  .date("data inválida")
+  .refine((d) => d >= "1904-01-01" && d <= new Date().toISOString().slice(0, 10), "data inválida")
+  .nullable();
+
 export const createCustomerInput = z
-  .object({ fullName: name, phone: e164.nullable().optional(), email: email.optional(), internalNotes: notes.optional() })
+  .object({ fullName: name, phone: e164.nullable().optional(), email: email.optional(), internalNotes: notes.optional(), birthDate: birthDate.optional() })
   .strict();
 export type CreateCustomerInput = z.input<typeof createCustomerInput>;
 
 export const updateCustomerInput = z
-  .object({ fullName: name, phone: e164.nullable(), email, internalNotes: notes })
+  .object({ fullName: name, phone: e164.nullable(), email, internalNotes: notes, birthDate })
   .partial()
   .strict()
   .refine((v) => Object.keys(v).length > 0, "nada para alterar");
 export type UpdateCustomerInput = z.input<typeof updateCustomerInput>;
+
+/** Relacionamento (entrega E): clientes sumidos e aniversariantes, com quem chamar no WhatsApp. */
+export const customerInsightsQuery = z.object({ days: z.coerce.number().int().min(15).max(365).default(45) });
+export const customerInsightsOutput = z.object({
+  lapsed: z.array(
+    z.object({
+      id: z.uuid(),
+      fullName: z.string(),
+      phone: z.string().nullable(),
+      visits: z.number().int(),
+      lastVisitAt: instant,
+      daysAway: z.number().int(),
+    }),
+  ),
+  birthdays: z.array(
+    z.object({
+      id: z.uuid(),
+      fullName: z.string(),
+      phone: z.string().nullable(),
+      /** AAAA-MM-DD do próximo aniversário, no fuso da barbearia. */
+      date: z.iso.date(),
+      daysUntil: z.number().int(),
+      /** Idade que faz (null quando o ano não foi informado). */
+      turning: z.number().int().nullable(),
+    }),
+  ),
+});
+export type CustomerInsightsOutput = z.infer<typeof customerInsightsOutput>;
