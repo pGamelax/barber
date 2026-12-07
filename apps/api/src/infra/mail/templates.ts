@@ -50,6 +50,11 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     data: appointment,
   }),
   z.object({
+    template: z.literal("appointment_rescheduled"),
+    to: z.email(),
+    data: appointment.extend({ previousWhen: z.string().nullable() }),
+  }),
+  z.object({
     template: z.literal("appointment_cancelled"),
     to: z.email(),
     data: appointmentCancelled,
@@ -175,6 +180,24 @@ export function renderEmail(
             `<p style="margin:0 0 16px;line-height:1.5">${cancel}</p>`,
         ),
         text: `Olá, ${firstName}!\n\n${confirmed ? `Seu horário na ${d.organizationName} está confirmado.` : `A ${d.organizationName} recebeu seu pedido e vai confirmar em breve.`}\n\n${apptText(d)}\n\n${d.cancelUntil ? `Você pode cancelar pelo app até ${d.cancelUntil}.` : "Se precisar cancelar, fale com a barbearia."}\n\nMeus horários: ${url}`,
+      };
+    }
+    case "appointment_rescheduled": {
+      const d = job.data;
+      const url = `${client}/horarios`;
+      const intro = `A <strong>${escapeHtml(d.organizationName)}</strong> remarcou seu horário${d.previousWhen ? ` de ${escapeHtml(d.previousWhen)}` : ""} para <strong>${escapeHtml(d.when)}</strong>.`;
+      const cancel = d.cancelUntil ? `Se o novo horário não der, você pode cancelar pelo app até ${escapeHtml(d.cancelUntil)}.` : "Se o novo horário não der, fale com a barbearia.";
+      return {
+        to: job.to,
+        subject: `Horário remarcado: ${d.organizationName}, ${d.when}`,
+        html: layout(
+          appName,
+          "Horário remarcado",
+          [`Olá, ${escapeHtml(firstName)}!`, intro],
+          { label: "Ver meus horários", url },
+          apptTable(d) + `<p style="margin:0 0 16px;line-height:1.5">${cancel}</p>`,
+        ),
+        text: `Olá, ${firstName}!\n\nA ${d.organizationName} remarcou seu horário${d.previousWhen ? ` de ${d.previousWhen}` : ""} para ${d.when}.\n\n${apptText(d)}\n\n${d.cancelUntil ? `Você pode cancelar pelo app até ${d.cancelUntil}.` : "Se o novo horário não der, fale com a barbearia."}\n\nMeus horários: ${url}`,
       };
     }
     case "appointment_reminder": {

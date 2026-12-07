@@ -10,7 +10,7 @@ import {
 } from "../../infra/db/schema/index.js";
 import { enqueueEmail, enqueuePush } from "../../shared/outbox.js";
 
-export type AppointmentEmailKind = "received" | "confirmed" | "cancelled";
+export type AppointmentEmailKind = "received" | "confirmed" | "cancelled" | "rescheduled";
 
 /** "sábado, 12/12 às 10:00" no fuso da barbearia. */
 export function whenLabel(at: Date, tz: string): string {
@@ -38,7 +38,7 @@ export async function notifyCustomer(
   tx: Tx,
   appointmentId: string,
   kind: AppointmentEmailKind,
-  opts: { by?: "customer" | "barbershop"; reason?: string | null } = {},
+  opts: { by?: "customer" | "barbershop"; reason?: string | null; previous?: Date } = {},
 ): Promise<boolean> {
   const [row] = await tx
     .select({
@@ -101,6 +101,16 @@ export async function notifyCustomer(
       },
       org.id,
     );
+  } else if (kind === "rescheduled") {
+    await enqueueEmail(
+      tx,
+      {
+        template: "appointment_rescheduled",
+        to,
+        data: { ...data, previousWhen: opts.previous ? whenLabel(opts.previous, org.timezone) : null },
+      },
+      org.id,
+    );
   } else {
     await enqueueEmail(
       tx,
@@ -115,8 +125,10 @@ export async function notifyCustomer(
       org.id,
     );
   }
-  // Push no app do cliente (ADR-052): confirmação e cancelamento pela barbearia.
-  if (kind === "confirmed") {
+  // Push no app do cliente (ADR-052): confirmação, remarcação e cancelamento pela barbearia.
+  if (kind === "rescheduled") {
+    await enqueuePush(tx, { userIds: [row.userId], app: "cliente", title: "Horário remarcado", body: `${org.name} · agora ${data.when} com ${row.barberName}`, url: "/horarios" }, org.id);
+  } else if (kind === "confirmed") {
     await enqueuePush(tx, { userIds: [row.userId], app: "cliente", title: "Horário confirmado", body: `${org.name} · ${data.when} com ${row.barberName}`, url: "/horarios" }, org.id);
   } else if (kind === "cancelled" && (opts.by ?? "barbershop") === "barbershop") {
     await enqueuePush(

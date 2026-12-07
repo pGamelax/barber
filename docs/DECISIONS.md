@@ -9,6 +9,15 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-055 — Remarcar e encaixe
+**Status:** Aprovada (2026-12-06, entrega B do pedido "faça todos")
+**Remarcar (`POST /appointments/:id/reschedule`):** dono e gerente; só pendente ou confirmado que ainda não começou. Muda horário e/ou profissional; serviços, duração e preço continuam os gravados no agendamento. Outro profissional precisa fazer todos os serviços (`SERVICE_NOT_OFFERED`). Horários para remarcar: `GET /appointments/:id/slots` (sem contar o próprio agendamento).
+**Concorrência:** `moveAppointment()` (ao lado de `insertAppointment()`, ADR-038) trava o profissional de destino antes do UPDATE; sobreposição → `23P01` → `409 SLOT_UNAVAILABLE`.
+**Encaixe:** opção `fit` ao agendar, ao listar horários e ao remarcar: aceita horários das 06:00 às 23:00 fora do expediente, do almoço e de bloqueios. **Nunca sobre outro cliente**: `appointments_no_overlap` é inegociável. Fica na auditoria (`fit: true`).
+**Lembretes:** `appointment_reminders` passa a guardar o horário (`starts_at`, na chave): o novo horário ganha os próprios lembretes; a antecedência conta da remarcação (`appointments.rescheduled_at`).
+**Aviso:** cliente com conta recebe e-mail "Horário remarcado" (antigo → novo) e push. Auditoria `appointment.reschedule` com de/para.
+**Apps:** no computador, arrastar o bloco na grade (para cima/baixo muda a hora, de 15 em 15 min; para o lado muda o profissional) e confirmar; fora do expediente, "Encaixar mesmo assim". No detalhe (celular e computador): "Remarcar" com profissional, dia, horário e o interruptor "Encaixe"; o mesmo interruptor no novo agendamento.
+
 ### ADR-054 — Caixa: receber o atendimento e fechar o dia
 **Status:** Aprovada (2026-12-06, Fase 5, entrega 1; regras de dinheiro em P-33, implementadas como recomendação)
 **Receber (`POST /appointments/:id/checkout`):** forma (dinheiro, Pix, débito, crédito, outro), desconto e gorjeta. Só a partir do horário de início; confirmado vira concluído na mesma transação; concluído sem recebimento pode ser recebido depois. Uma linha em `payments` por recebimento: `amount = gross − discount` (check no banco), no máximo um recebimento válido por agendamento (índice único parcial). Valor bruto = total do agendamento.

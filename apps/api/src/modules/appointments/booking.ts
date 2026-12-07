@@ -27,3 +27,22 @@ export async function insertAppointment(tx: Tx, values: NewAppointment) {
   if (!barber) throw errors.notFound("Profissional não encontrado");
   return tx.insert(appointments).values(values).returning();
 }
+
+/**
+ * Remarcar (ADR-055): mesmo cuidado de `insertAppointment` — trava o profissional de destino antes
+ * de mudar o horário, para remarcações e reservas simultâneas entrarem na mesma fila.
+ * Sobreposição → 23P01 → 409 SLOT_UNAVAILABLE.
+ */
+export async function moveAppointment(
+  tx: Tx,
+  id: string,
+  values: { barberId: string; startsAt: Date; endsAt: Date; blockedUntil: Date; rescheduledAt: Date },
+) {
+  const [barber] = await tx.select({ id: barbers.id }).from(barbers).where(eq(barbers.id, values.barberId)).for("no key update");
+  if (!barber) throw errors.notFound("Profissional não encontrado");
+  return tx
+    .update(appointments)
+    .set({ ...values, updatedAt: new Date() })
+    .where(eq(appointments.id, id))
+    .returning();
+}

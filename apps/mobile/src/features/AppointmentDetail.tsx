@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { dayLabel, useAgenda, useAppointmentStatus } from "@/features/agenda";
 import { PaymentSection } from "@/features/Checkout";
+import { RescheduleForm } from "@/features/Reschedule";
 import { useOrganization } from "@/features/organizations";
 import { phoneToDisplay } from "@/lib/format";
 import {
@@ -44,6 +45,7 @@ export function AppointmentDetailBody({
   const staff = org.data?.myRole === "owner" || org.data?.myRole === "manager";
   const status = useAppointmentStatus(orgId);
   const [cancelling, setCancelling] = useState(false);
+  const [rescheduling, setRescheduling] = useState(false);
   const [reason, setReason] = useState("");
 
   const all =
@@ -186,7 +188,9 @@ export function AppointmentDetailBody({
 
           <PaymentSection orgId={orgId} a={found.a} staff={staff} onDone={() => undefined} />
 
-          {cancelling ? (
+          {rescheduling ? (
+            <RescheduleForm orgId={orgId} a={found.a} date={date} onCancel={() => setRescheduling(false)} onDone={() => (setRescheduling(false), back())} />
+          ) : cancelling ? (
             <View style={styles.card}>
               <TextField
                 testID="cancel-reason"
@@ -240,6 +244,9 @@ export function AppointmentDetailBody({
                     }
                   />
                 ))}
+              {found.a.canReschedule ? (
+                <Button testID="appt-reschedule" variant="secondary" label="Remarcar" onPress={() => setRescheduling(true)} />
+              ) : null}
               {found.a.allowedStatus.includes("cancelled") ? (
                 <Button
                   testID="status-cancelled"

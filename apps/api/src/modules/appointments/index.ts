@@ -1,1 +1,1 @@
-export { insertAppointment } from "./booking.js";
+export { insertAppointment, moveAppointment } from "./booking.js";

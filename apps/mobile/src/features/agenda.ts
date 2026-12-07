@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AgendaOutput, CreateAppointmentInput, CustomerSummary, SlotsOutput } from "@barber/shared";
+import type { AgendaOutput, CreateAppointmentInput, CustomerSummary, RescheduleInput, SlotsOutput } from "@barber/shared";
 import { api } from "@/lib/api";
 
 export function useAgenda(orgId: string | undefined, date: string | undefined) {
@@ -12,10 +12,10 @@ export function useAgenda(orgId: string | undefined, date: string | undefined) {
   });
 }
 
-export function useSlots(orgId: string, q: { date: string; barberId: string | null; serviceIds: string[] }) {
+export function useSlots(orgId: string, q: { date: string; barberId: string | null; serviceIds: string[]; fit?: boolean }) {
   return useQuery({
-    queryKey: ["slots", orgId, q.date, q.barberId, q.serviceIds.join(",")],
-    queryFn: () => api<SlotsOutput>(`/v1/orgs/${orgId}/slots?date=${q.date}&barberId=${q.barberId}&serviceIds=${q.serviceIds.join(",")}`),
+    queryKey: ["slots", orgId, q.date, q.barberId, q.serviceIds.join(","), !!q.fit],
+    queryFn: () => api<SlotsOutput>(`/v1/orgs/${orgId}/slots?date=${q.date}&barberId=${q.barberId}&serviceIds=${q.serviceIds.join(",")}${q.fit ? "&fit=1" : ""}`),
     enabled: !!q.barberId && q.serviceIds.length > 0,
     staleTime: 0,
   });
@@ -39,6 +39,19 @@ function useAgendaMutation<V>(orgId: string, fn: (v: V) => Promise<unknown>) {
 
 export const useCreateAppointment = (orgId: string) =>
   useAgendaMutation(orgId, (input: CreateAppointmentInput) => api<{ id: string }>(`/v1/orgs/${orgId}/appointments`, { method: "POST", body: input }));
+
+/** Remarcar (ADR-055): horários do profissional sem contar o próprio agendamento. */
+export function useRescheduleSlots(orgId: string, id: string | undefined, q: { date: string; barberId: string | null; fit: boolean }) {
+  return useQuery({
+    queryKey: ["slots", orgId, "reschedule", id, q.date, q.barberId, q.fit],
+    queryFn: () => api<SlotsOutput>(`/v1/orgs/${orgId}/appointments/${id}/slots?date=${q.date}&barberId=${q.barberId}${q.fit ? "&fit=1" : ""}`),
+    enabled: !!id && !!q.barberId,
+    staleTime: 0,
+  });
+}
+
+export const useReschedule = (orgId: string) =>
+  useAgendaMutation(orgId, ({ id, input }: { id: string; input: RescheduleInput }) => api(`/v1/orgs/${orgId}/appointments/${id}/reschedule`, { method: "POST", body: input }));
 
 export const useAppointmentStatus = (orgId: string) =>
   useAgendaMutation(orgId, ({ id, status, reason }: { id: string; status: "confirmed" | "completed" | "no_show" | "cancelled"; reason?: string }) =>

@@ -454,6 +454,30 @@ try {
   step("cancelar libera o horário; tocar num trecho livre agenda ali, com cliente que já veio");
   await page.screenshot({ path: `${SHOTS}16-agenda-desktop.png`, fullPage: true });
 
+  // Remarcar (ADR-055): arrastar na grade uma hora para baixo e confirmar.
+  const block = await byTestId(page, `appt-Ana Souza-09:00`);
+  const box = (await block.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 10);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(box.x + box.width / 2, box.y + 10 + i * 8);
+  await page.mouse.up();
+  if (!(await (await byTestId(page, "move-bar")).textContent())?.includes("10:00")) throw new Error("arrastar: horário de destino");
+  await (await byTestId(page, "move-confirm")).click();
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="appt-Ana Souza-10:00"]').length === 2, null, { timeout: 10_000 });
+  step("remarcar arrastando na grade: confirmação com o novo horário");
+  // Remarcar pelo detalhe, como encaixe depois do expediente.
+  await page.getByTestId("appt-Ana Souza-10:00").filter({ hasNotText: "Cancelado" }).first().click();
+  await (await byTestId(page, "appt-reschedule")).click();
+  await (await byTestId(page, `rs-day-${wed}`)).click();
+  await byTestId(page, "rs-slot-18:30");
+  if (await page.getByTestId("rs-slot-20:00").count()) throw new Error("20:00 fora do expediente sem encaixe");
+  await (await byTestId(page, "rs-fit")).click();
+  await (await byTestId(page, "rs-slot-20:00")).click();
+  await page.screenshot({ path: `${SHOTS}16c-remarcar-desktop.png` });
+  await (await byTestId(page, "rs-confirm")).click();
+  await byTestId(page, `appt-Ana Souza-20:00`);
+  step("remarcar pelo detalhe: encaixe mostra horários fora do expediente");
+
   const agendaUrl = page.url();
   // Fase 5, entrega 1: caixa (ADR-054). Um atendimento que já começou (gravado direto no
   // banco, como se tivesse sido marcado mais cedo) é concluído e recebido no detalhe.

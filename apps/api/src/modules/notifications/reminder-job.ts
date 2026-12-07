@@ -8,7 +8,8 @@ import { whenLabel } from "./appointment-email.js";
  *    de antecedência e ainda a mais de 3 h (senão o lembrete chegaria colado à confirmação);
  *  - 2 h antes: confirmados na janela de 2 h, marcados com mais de 3 h de antecedência.
  * A linha em `appointment_reminders` e o e-mail (outbox) são gravados na mesma transação; a chave
- * (agendamento, tipo) impede duplicar. Cancelado ou remarcado antes da janela: não sai lembrete.
+ * (agendamento, tipo, horário) impede duplicar. Cancelado antes da janela: não sai lembrete.
+ * Remarcado (ADR-055): o novo horário ganha os próprios lembretes, e a antecedência conta da remarcação.
  * Só para clientes com conta (e-mail confirmado), como os demais e-mails (ADR-049).
  */
 export async function runReminders(
@@ -23,22 +24,22 @@ export async function runReminders(
       kind: "24h" | "2h";
     }>(`
       with due as (
-        select a.id, a.organization_id, '24h' as kind
+        select a.id, a.organization_id, a.starts_at, '24h' as kind
           from appointments a
          where a.status = 'confirmed'
            and a.starts_at > now() + interval '3 hours'
            and a.starts_at <= now() + interval '24 hours'
-           and a.created_at <= a.starts_at - interval '24 hours'
+           and coalesce(a.rescheduled_at, a.created_at) <= a.starts_at - interval '24 hours'
         union all
-        select a.id, a.organization_id, '2h'
+        select a.id, a.organization_id, a.starts_at, '2h'
           from appointments a
          where a.status = 'confirmed'
            and a.starts_at > now()
            and a.starts_at <= now() + interval '2 hours'
-           and a.created_at <= a.starts_at - interval '3 hours'
+           and coalesce(a.rescheduled_at, a.created_at) <= a.starts_at - interval '3 hours'
       )
-      insert into appointment_reminders (appointment_id, organization_id, kind)
-      select id, organization_id, kind from due
+      insert into appointment_reminders (appointment_id, organization_id, starts_at, kind)
+      select id, organization_id, starts_at, kind from due
       on conflict do nothing
       returning appointment_id, kind`);
 

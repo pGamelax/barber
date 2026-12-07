@@ -5,6 +5,7 @@ import {
   type AgendaOutput,
   type AppointmentStatus,
   type CreateAppointmentInput,
+  type RescheduleInput,
   type CustomerSummary,
   type OrgRole,
   type SlotsOutput,
@@ -26,7 +27,7 @@ import {
   payments,
 } from "../../infra/db/schema/index.js";
 import { AppError, errors } from "../../shared/errors.js";
-import { insertAppointment } from "../appointments/index.js";
+import { insertAppointment, moveAppointment } from "../appointments/index.js";
 import { notifyCustomer } from "../notifications/index.js";
 import {
   computeSlots,
@@ -47,6 +48,8 @@ type Ctx = { orgId: string; userId: string; role: OrgRole };
 const STAFF: OrgRole[] = ["owner", "manager"];
 const ACTIVE = ["pending", "confirmed", "completed"] as const;
 const t5 = (t: string) => t.slice(0, 5);
+/** Encaixe (ADR-055): o dia "aberto" para horários fora do expediente. */
+const FIT_DAY = [{ start: "06:00", end: "23:00" }];
 
 async function audit(
   tx: Tx,
@@ -343,6 +346,7 @@ export async function getAgenda(
                   phone: c?.phone ?? null,
                 },
                 services: items.map((s) => ({
+                  serviceId: s.serviceId,
                   name: s.serviceName,
                   durationMinutes: s.durationMinutes,
                   priceCents: s.priceCents,
@@ -357,6 +361,7 @@ export async function getAgenda(
                     : null;
                 })(),
                 canReceive: canReceive(ctx, mine, a, now) && !pays.some((x) => x.appointmentId === a.id),
+                canReschedule: STAFF.includes(ctx.role) && (a.status === "pending" || a.status === "confirmed") && a.startsAt.getTime() > now,
               };
             }),
           };
@@ -414,7 +419,7 @@ async function resolveServices(tx: Tx, barberId: string, serviceIds: string[]) {
 export async function getSlots(
   db: Database,
   ctx: Ctx,
-  q: { date: string; barberId: string; serviceIds: string[] },
+  q: { date: string; barberId: string; serviceIds: string[]; fit?: "0" | "1" },
 ): Promise<SlotsOutput> {
   return withDbContext(
     db,
@@ -434,14 +439,18 @@ export async function getSlots(
         org.timezone,
       );
       // Pela gestão: sem antecedência mínima nem horizonte, mas nunca no passado.
+      // Encaixe: o dia todo, ignorando expediente, almoço e bloqueios; nunca sobre outro cliente.
+      const fit = q.fit === "1";
       const slots = computeSlots({
         date: q.date,
         tz: org.timezone,
-        business: day.business,
-        barber: day.barberHours(q.barberId),
-        unavailable: day
-          .exceptionsFor(q.barberId)
-          .map((e) => toInterval(e.startsAt, e.endsAt)),
+        business: fit ? FIT_DAY : day.business,
+        barber: fit ? null : day.barberHours(q.barberId),
+        unavailable: fit
+          ? []
+          : day
+              .exceptionsFor(q.barberId)
+              .map((e) => toInterval(e.startsAt, e.endsAt)),
         busy: day
           .appointmentsFor(q.barberId)
           .filter((a) => isActive(a.status))
@@ -509,7 +518,7 @@ export async function createManualAppointment(
           .map((e) => toInterval(e.startsAt, e.endsAt)),
         busy: [],
       });
-      if (!working.some((w) => w.start <= start && blockedUntil <= w.end)) {
+      if (!input.fit && !working.some((w) => w.start <= start && blockedUntil <= w.end)) {
         throw new AppError(
           ErrorCode.OUTSIDE_BUSINESS_HOURS,
           400,
@@ -587,12 +596,136 @@ export async function createManualAppointment(
         source: "manual",
         services: r.ordered.length,
         newCustomer: createdCustomer,
+        ...(input.fit ? { fit: true } : {}),
       });
       // Cliente com conta recebe a confirmação também quando a equipe marca (ADR-049).
       await notifyCustomer(tx, ap.id, "confirmed");
       return ap.id;
     },
   );
+}
+
+// ---------------------------------------------------------------- remarcar (ADR-055)
+
+/** Serviços gravados no agendamento: duração, ocupação e se o profissional faz todos. */
+async function snapshotOf(tx: Tx, appointmentId: string) {
+  const items = await tx
+    .select()
+    .from(appointmentServices)
+    .where(eq(appointmentServices.appointmentId, appointmentId))
+    .orderBy(asc(appointmentServices.position));
+  const duration = items.reduce((n, s) => n + s.durationMinutes, 0);
+  return { items, duration, occupancy: duration + (items[items.length - 1]?.bufferAfterMinutes ?? 0) };
+}
+
+async function assertBarberDoes(tx: Tx, barberId: string, serviceIds: string[]) {
+  const [b] = await tx.select().from(barbers).where(eq(barbers.id, barberId));
+  if (!b || !b.isActive) throw errors.notFound("Profissional não encontrado");
+  const ids = serviceIds.filter(Boolean);
+  if (!ids.length) return b;
+  const offered = await tx
+    .select({ id: barberServices.serviceId })
+    .from(barberServices)
+    .where(and(eq(barberServices.barberId, barberId), inArray(barberServices.serviceId, ids)));
+  if (offered.length !== new Set(ids).size)
+    throw new AppError(ErrorCode.SERVICE_NOT_OFFERED, 400, `${b.displayName} não faz todos os serviços deste agendamento`);
+  return b;
+}
+
+/** Agendamento que pode ser remarcado (dono/gerente, pendente ou confirmado, ainda não começou). */
+async function reschedulable(tx: Tx, ctx: Ctx, id: string, lock: boolean) {
+  if (!STAFF.includes(ctx.role)) throw errors.forbidden("Só o proprietário e gerentes remarcam");
+  const q = tx.select().from(appointments).where(eq(appointments.id, id));
+  const [a] = lock ? await q.for("no key update") : await q;
+  if (!a) throw errors.notFound("Agendamento não encontrado");
+  if (a.status !== "pending" && a.status !== "confirmed")
+    throw new AppError(ErrorCode.INVALID_TRANSITION, 409, "Agendamento encerrado não pode ser remarcado");
+  if (a.startsAt.getTime() <= Date.now())
+    throw new AppError(ErrorCode.INVALID_TRANSITION, 409, "Só dá para remarcar antes do horário de início");
+  return a;
+}
+
+/** Horários para remarcar: os do profissional escolhido, sem contar o próprio agendamento. */
+export async function getRescheduleSlots(
+  db: Database,
+  ctx: Ctx,
+  id: string,
+  q: { date: string; barberId: string; fit?: "0" | "1" },
+): Promise<SlotsOutput> {
+  return withDbContext(db, { scope: "tenant", orgId: ctx.orgId, userId: ctx.userId }, async (tx) => {
+    const a = await reschedulable(tx, ctx, id, false);
+    const snap = await snapshotOf(tx, id);
+    if (q.barberId !== a.barberId) await assertBarberDoes(tx, q.barberId, snap.items.map((s) => s.serviceId));
+    const org = await orgInfo(tx, ctx.orgId);
+    const day = await loadDay(tx, ctx.orgId, [q.barberId], q.date, org.timezone);
+    const fit = q.fit === "1";
+    const slots = computeSlots({
+      date: q.date,
+      tz: org.timezone,
+      business: fit ? FIT_DAY : day.business,
+      barber: fit ? null : day.barberHours(q.barberId),
+      unavailable: fit ? [] : day.exceptionsFor(q.barberId).map((e) => toInterval(e.startsAt, e.endsAt)),
+      busy: day
+        .appointmentsFor(q.barberId)
+        .filter((x) => x.id !== id && isActive(x.status))
+        .map((x) => toInterval(x.startsAt, x.blockedUntil)),
+      durationMinutes: snap.duration,
+      occupancyMinutes: snap.occupancy,
+      stepMinutes: org.step,
+      notBefore: Date.now(),
+    });
+    return {
+      durationMinutes: snap.duration,
+      totalPriceCents: a.totalPriceCents,
+      slots: slots.map((s) => ({ startsAt: new Date(s.startsAt).toISOString(), time: hhmm(localMinutes(s.startsAt, org.timezone)) })),
+    };
+  });
+}
+
+/**
+ * Remarcar (ADR-055): outro horário e/ou profissional, mesmos serviços e preço. Sem `fit`, o novo
+ * horário precisa caber no trabalho do profissional; com `fit` (encaixe), só não pode cair sobre
+ * outro cliente — `appointments_no_overlap` garante (409 SLOT_UNAVAILABLE).
+ */
+export async function rescheduleAppointment(db: Database, ctx: Ctx, id: string, input: RescheduleInput) {
+  return withDbContext(db, { scope: "tenant", orgId: ctx.orgId, userId: ctx.userId }, async (tx) => {
+    const a = await reschedulable(tx, ctx, id, true);
+    const start = Date.parse(input.startsAt);
+    if (start < Date.now() - 60_000) throw new AppError(ErrorCode.VALIDATION_ERROR, 400, "Escolha um horário a partir de agora");
+    if (start === a.startsAt.getTime() && input.barberId === a.barberId) return;
+    const snap = await snapshotOf(tx, id);
+    if (input.barberId !== a.barberId) await assertBarberDoes(tx, input.barberId, snap.items.map((s) => s.serviceId));
+    const org = await orgInfo(tx, ctx.orgId);
+    const blockedUntil = start + snap.occupancy * 60_000;
+    if (!input.fit) {
+      const localDay = localDate(start, org.timezone);
+      const day = await loadDay(tx, ctx.orgId, [input.barberId], localDay, org.timezone);
+      const working = freeWindows({
+        date: localDay,
+        tz: org.timezone,
+        business: day.business,
+        barber: day.barberHours(input.barberId),
+        unavailable: day.exceptionsFor(input.barberId).map((e) => toInterval(e.startsAt, e.endsAt)),
+        busy: [],
+      });
+      if (!working.some((w) => w.start <= start && blockedUntil <= w.end))
+        throw new AppError(ErrorCode.OUTSIDE_BUSINESS_HOURS, 400, "Fora do horário de trabalho do profissional. Para encaixar mesmo assim, use o encaixe.");
+    }
+    // Mesmo cuidado da gravação (ADR-038): trava o profissional de destino antes de mudar.
+    await moveAppointment(tx, id, {
+      barberId: input.barberId,
+      startsAt: new Date(start),
+      endsAt: new Date(start + snap.duration * 60_000),
+      blockedUntil: new Date(blockedUntil),
+      rescheduledAt: new Date(),
+    });
+    await audit(tx, ctx, "appointment.reschedule", id, {
+      from: { barberId: a.barberId, startsAt: a.startsAt.toISOString() },
+      to: { barberId: input.barberId, startsAt: new Date(start).toISOString() },
+      ...(input.fit ? { fit: true } : {}),
+    });
+    await notifyCustomer(tx, id, "rescheduled", { previous: a.startsAt });
+  });
 }
 
 // ---------------------------------------------------------------- status

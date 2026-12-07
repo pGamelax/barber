@@ -2,6 +2,8 @@ import {
   agendaOutput,
   agendaQuery,
   createAppointmentInput,
+  rescheduleInput,
+  rescheduleSlotsQuery,
   customerSearchQuery,
   customerSummary,
   slotsOutput,
@@ -13,7 +15,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AppDeps } from "../../app.js";
 import { requireActor, requireTenant, type Guards } from "../../auth/guards.js";
-import { createManualAppointment, getAgenda, getSlots, searchCustomers, updateAppointmentStatus } from "./service.js";
+import { createManualAppointment, getAgenda, getRescheduleSlots, getSlots, rescheduleAppointment, searchCustomers, updateAppointmentStatus } from "./service.js";
 
 const org = z.object({ orgId: z.string() });
 
@@ -50,6 +52,20 @@ export function agendaRoutes(deps: AppDeps, guards: Guards) {
       { onRequest: member, schema: { params: z.object({ orgId: z.string(), id: z.uuid() }), body: updateAppointmentStatusInput } },
       async (req, reply) => {
         await updateAppointmentStatus(deps.db, ctx(req), req.params.id, req.body.status, req.body.reason);
+        return reply.status(204).send();
+      },
+    );
+
+    // Remarcar (ADR-055).
+    const apptParams = z.object({ orgId: z.string(), id: z.uuid() });
+    r.get("/v1/orgs/:orgId/appointments/:id/slots", { onRequest: member, schema: { params: apptParams, querystring: rescheduleSlotsQuery, response: { 200: slotsOutput } } }, async (req) =>
+      getRescheduleSlots(deps.db, ctx(req), req.params.id, req.query),
+    );
+    r.post(
+      "/v1/orgs/:orgId/appointments/:id/reschedule",
+      { onRequest: member, config: { rateLimit: { max: 60, timeWindow: "1 minute" } }, schema: { params: apptParams, body: rescheduleInput } },
+      async (req, reply) => {
+        await rescheduleAppointment(deps.db, ctx(req), req.params.id, req.body);
         return reply.status(204).send();
       },
     );

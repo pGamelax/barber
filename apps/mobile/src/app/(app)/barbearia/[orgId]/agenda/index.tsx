@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { photoUrl } from "@/lib/config";
 import { useContext, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { addDays, dayLabel, dayNumber, todayIn, useAgenda, weekdayShort, weekStart } from "@/features/agenda";
+import { addDays, dayLabel, dayNumber, todayIn, useAgenda, useReschedule, weekdayShort, weekStart } from "@/features/agenda";
+import { ApiError } from "@/lib/api";
 import { AgendaGrid } from "@/features/AgendaGrid";
 import { AppointmentDetailBody } from "@/features/AppointmentDetail";
 import { useOrganization } from "@/features/organizations";
@@ -34,6 +35,26 @@ export default function Agenda() {
     router.push(`/barbearia/${orgId}/agenda/novo?data=${date}${barberId ? `&barberId=${barberId}` : ""}${time ? `&hora=${time}` : ""}` as never);
   const wide = useIsWide();
   const [selected, setSelected] = useState<string | null>(null);
+  // Arrastar na grade (ADR-055): confirma antes de remarcar; fora do expediente, oferece encaixe.
+  const reschedule = useReschedule(orgId);
+  const [moving, setMoving] = useState<{ a: AgendaAppointment; barberId: string; startsAt: string; label: string; outside?: boolean; error?: string } | null>(null);
+  const confirmMove = (fit: boolean) => {
+    if (!moving) return;
+    reschedule.mutate(
+      { id: moving.a.id, input: { barberId: moving.barberId, startsAt: moving.startsAt, ...(fit ? { fit: true } : {}) } },
+      {
+        onSuccess: () => setMoving(null),
+        onError: (e) =>
+          setMoving((m) =>
+            m && {
+              ...m,
+              outside: e instanceof ApiError && e.code === "OUTSIDE_BUSINESS_HOURS",
+              error: e instanceof ApiError && e.code === "SLOT_UNAVAILABLE" ? "Esse horário já tem outro cliente." : e.message,
+            },
+          ),
+      },
+    );
+  };
   useEffect(() => setSelected(null), [date]);
   const dateTitle = date === today ? `Hoje, ${dayLabel(date).toLowerCase()}` : dayLabel(date);
 
@@ -112,7 +133,34 @@ export default function Agenda() {
         {a && barbers.length ? (
           <View style={{ flexDirection: "row", gap: space.lg, alignItems: "flex-start" }}>
             <View style={styles.gridBox}>
-              <AgendaGrid barbers={barbers} nowMin={nowMin} selectedId={selected} onOpen={(ap) => setSelected(ap.id)} onFree={a.canCreate ? (b, start) => newAppt(b, start) : undefined} />
+              {moving ? (
+                <View style={styles.moveBar} testID="move-bar">
+                  <Text style={{ color: colors.text, flex: 1 }}>
+                    Remarcar <Text style={{ fontWeight: "700", color: colors.text }}>{moving.a.customer.name}</Text> para {moving.label}?
+                    {moving.error ? <Text style={{ color: colors.danger }}>{` ${moving.error}`}</Text> : null}
+                  </Text>
+                  {moving.outside ? (
+                    <Button testID="move-fit" label="Encaixar mesmo assim" onPress={() => confirmMove(true)} loading={reschedule.isPending} />
+                  ) : (
+                    <Button testID="move-confirm" label="Remarcar" onPress={() => confirmMove(false)} loading={reschedule.isPending} />
+                  )}
+                  <Button variant="ghost" label="Cancelar" onPress={() => setMoving(null)} />
+                </View>
+              ) : null}
+              <AgendaGrid
+                barbers={barbers}
+                nowMin={nowMin}
+                selectedId={selected}
+                onOpen={(ap) => setSelected(ap.id)}
+                onFree={a.canCreate ? (b, start) => newAppt(b, start) : undefined}
+                onMove={(ap, barberId, delta) => {
+                  const startsAt = new Date(Date.parse(ap.startsAt) + delta * 60_000).toISOString();
+                  const m = Number(ap.startTime.slice(0, 2)) * 60 + Number(ap.startTime.slice(3)) + delta;
+                  const time = `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+                  const who = barberId !== ap.barberId ? ` com ${a.barbers.find((x) => x.id === barberId)?.displayName}` : "";
+                  setMoving({ a: ap, barberId, startsAt, label: `${time}${who}` });
+                }}
+              />
             </View>
             {selected ? (
               <View style={styles.panel} testID="appt-panel">
@@ -273,6 +321,7 @@ const styles = StyleSheet.create({
   panel: { width: 360, gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   dayChip: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: radius.md, minHeight: 52, justifyContent: "center", gap: 1 },
   dayChipOn: { backgroundColor: colors.cream },
+  moveBar: { flexDirection: "row", alignItems: "center", gap: space.sm, padding: space.md, borderBottomWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
   filter: { minHeight: 36, paddingHorizontal: space.md + 2, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong, justifyContent: "center" },
   filterOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   columns: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },
