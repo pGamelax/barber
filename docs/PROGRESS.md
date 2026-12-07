@@ -7,6 +7,7 @@
 
 | Data | Evento |
 |---|---|
+| 2026-12-07 | Entrega C: controle de faltas — contador na agenda, ao agendar e nos clientes; bloqueio opcional do agendamento online (P-35) e "liberar" na ficha. Corrigido erro 500 em agendamento pelo app quando um erro de regra acontecia dentro da gravação |
 | 2026-12-06 | Fase 5 (gestão do dono, antes do lançamento) planejada: caixa, faturamento e relatórios, comissões, despesas, pacotes/clube, fidelidade. Entrega 1: caixa — receber no detalhe do agendamento (forma, desconto, gorjeta), estorno com motivo, aba Financeiro com o caixa do dia e fechamento (ADR-054) |
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
@@ -44,6 +45,13 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Entrega C — Controle de faltas (P-35)
+- [x] Banco: `organizations.no_show_block_threshold` (0 = desligado) e `customers.no_show_forgiven_at` (migration)
+- [x] API: faltas na agenda, na busca ao agendar, na lista e na ficha; bloqueio no agendamento pelo app/link (`403 BOOKING_BLOCKED`), também por telefone; liberar (`POST /customers/:id/forgive-no-shows`, auditado)
+- [x] Gestão: "Já faltou N vezes" no agendamento e ao escolher o cliente; selo na lista; bloqueio e "Liberar agendamento online" na ficha; opção em Dados e regras
+- [x] App do cliente: mensagem para falar direto com a barbearia
+- [x] Testes: `no-shows.test.ts` (7); e2e web
 
 ### Fase 5, entrega 1 — Caixa (ADR-054)
 - [x] Banco: `payments` (forma, bruto, desconto, valor, gorjeta, estorno) e `cash_closings`, com RLS forçada e um recebimento válido por agendamento

@@ -162,6 +162,7 @@ try {
   await (await byTestId(page, "f-interval-30")).click();
   await (await byTestId(page, "f-cancel-1440")).click();
   await (await byTestId(page, "f-autoconfirm")).click();
+  await (await byTestId(page, "f-noshow-3")).click();
   await page.screenshot({ path: `${SHOTS}05b-configuracoes-desktop.png`, fullPage: true });
   await (await byTestId(page, "save")).click();
   await byTestId(page, "saved");
@@ -172,6 +173,7 @@ try {
   if ((await (await byTestId(page, "f-city")).inputValue()) !== "São Paulo") throw new Error("cidade não persistiu");
   if ((await (await byTestId(page, "f-phone")).inputValue()) !== "11 97777-6666") throw new Error("telefone não persistiu");
   if ((await (await byTestId(page, "f-interval-30")).getAttribute("aria-checked")) !== "true") throw new Error("intervalo não persistiu");
+  if ((await (await byTestId(page, "f-noshow-3")).getAttribute("aria-checked")) !== "true") throw new Error("bloqueio por faltas não persistiu");
   step("depois de recarregar, os valores continuam lá");
 
   await (await byTestId(page, "f-phone")).fill("1234");
@@ -470,10 +472,18 @@ try {
      select a.id, $1, s.id, 0, s.name, s.duration_minutes, 0, s.price_cents from a, s returning appointment_id`,
     [orgIdNow, pro],
   );
+  // Uma falta de Ana na semana passada (controle de faltas, P-35).
+  await cashDb.query(
+    `insert into appointments (organization_id, barber_id, customer_id, status, source, starts_at, ends_at, blocked_until, total_price_cents)
+     select a.organization_id, a.barber_id, a.customer_id, 'no_show', 'manual', now() - interval '7 days', now() - interval '7 days' + interval '20 minutes', now() - interval '7 days' + interval '20 minutes', a.total_price_cents
+       from appointments a where a.id = $1`,
+    [started.rows[0].appointment_id],
+  );
   await cashDb.end();
   const startedId = started.rows[0].appointment_id as string;
   const todaySp = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
   await page.goto(`${WEB}/barbearia/${orgIdNow}/agenda/${startedId}?data=${todaySp}`);
+  if (!(await (await byTestId(page, "appt-noshows")).textContent())?.includes("faltou 1 vez")) throw new Error("aviso de falta no agendamento");
   await (await byTestId(page, "appt-receive")).click();
   await (await byTestId(page, "pay-method-pix")).click();
   await (await byTestId(page, "pay-tip")).fill("5,00");

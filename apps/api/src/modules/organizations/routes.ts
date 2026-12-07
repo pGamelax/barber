@@ -56,6 +56,7 @@ function toDetails(org: Org, myRole: OrgRole) {
       maxBookingDaysAhead: org.maxBookingDaysAhead,
       cancellationWindowMinutes: org.cancellationWindowMinutes,
       autoConfirmAppointments: org.autoConfirmAppointments,
+      noShowBlockThreshold: org.noShowBlockThreshold,
     },
     permissions: {
       managersCanManageStaff: org.managersCanManageStaff,

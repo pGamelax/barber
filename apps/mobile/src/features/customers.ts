@@ -40,3 +40,7 @@ export const useUpdateCustomer = (orgId: string) =>
   useCustomerMutation(orgId, ({ id, input }: { id: string; input: UpdateCustomerInput }) =>
     api<CustomerDetail>(`/v1/orgs/${orgId}/customers/${id}`, { method: "PATCH", body: input }),
   );
+
+/** Faltas (P-35): liberar o agendamento online de quem foi bloqueado. */
+export const useForgiveNoShows = (orgId: string) =>
+  useCustomerMutation(orgId, (id: string) => api<CustomerDetail>(`/v1/orgs/${orgId}/customers/${id}/forgive-no-shows`, { method: "POST" }));

@@ -74,6 +74,11 @@ export function AppointmentDetailBody({
               {found.a.startTime}–{found.a.endTime}
             </Text>
             <Text style={styles.heroName}>{found.a.customer.name}</Text>
+            {found.a.customer.noShows ? (
+              <Text style={{ color: colors.danger, fontWeight: "700", fontSize: 13 }} testID="appt-noshows">
+                {`Já faltou ${found.a.customer.noShows} ${found.a.customer.noShows === 1 ? "vez" : "vezes"}`}
+              </Text>
+            ) : null}
             <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
               <View style={styles.statusPill}>
                 <Text

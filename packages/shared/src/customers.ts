@@ -20,6 +20,7 @@ export const customerListItem = z.object({
   phone: z.string().nullable(),
   hasAccount: z.boolean(),
   visits: z.number().int(),
+  noShows: z.number().int(),
   lastVisitAt: instant.nullable(),
   nextAt: instant.nullable(),
 });
@@ -48,6 +49,10 @@ export const customerDetail = z.object({
     cancelled: z.number().int(),
     spentCents: z.number().int(),
   }),
+  /** Bloqueio do agendamento online por faltas (P-35). Oculto (null) para o barbeiro. */
+  bookingBlock: z
+    .object({ threshold: z.number().int(), recentNoShows: z.number().int(), blocked: z.boolean(), forgivenAt: instant.nullable() })
+    .nullable(),
   appointments: z.array(
     z.object({
       id: z.uuid(),

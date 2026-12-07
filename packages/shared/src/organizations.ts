@@ -146,6 +146,8 @@ export const bookingRulesSchema = z.object({
     .min(0)
     .max(7 * 24 * 60),
   autoConfirmAppointments: z.boolean(),
+  /** Faltas nos últimos 90 dias que bloqueiam o agendamento online; 0 = não bloqueia (P-35). */
+  noShowBlockThreshold: z.number().int().min(0).max(20),
 });
 
 /** Permissões configuráveis da equipe (P-19). */

@@ -42,7 +42,7 @@ export default function NewAppointment() {
   // Aberto pela ficha do cliente ("Agendar"): o cliente já vem escolhido.
   const fromCard = useCustomer(orgId, params.clienteId);
   useEffect(() => {
-    if (fromCard.data && !picked) setPicked({ id: fromCard.data.id, fullName: fromCard.data.fullName, phone: fromCard.data.phone, email: fromCard.data.email });
+    if (fromCard.data && !picked) setPicked({ id: fromCard.data.id, fullName: fromCard.data.fullName, phone: fromCard.data.phone, email: fromCard.data.email, noShows: fromCard.data.stats.noShows });
   }, [fromCard.data]);
   const days = useMemo(() => Array.from({ length: 21 }, (_, i) => addDays(today, i)), [today]);
 
@@ -145,6 +145,11 @@ export default function NewAppointment() {
               <View style={{ flex: 1 }}>
                 <Text style={{ fontWeight: "700", color: colors.text }}>{picked.fullName}</Text>
                 <Text variant="small">{picked.phone ? phoneToDisplay(picked.phone) : (picked.email ?? "")}</Text>
+                {picked.noShows ? (
+                  <Text variant="small" style={{ color: colors.danger, fontWeight: "700" }} testID="na-noshows">
+                    {`Atenção: já faltou ${picked.noShows} ${picked.noShows === 1 ? "vez" : "vezes"}`}
+                  </Text>
+                ) : null}
               </View>
               <Button variant="ghost" label="Trocar" onPress={() => setPicked(null)} />
             </View>
@@ -153,7 +158,10 @@ export default function NewAppointment() {
               <TextField testID="na-customer" label="Nome ou telefone" value={query} onChangeText={setQuery} placeholder="Busque quem já veio ou digite um nome novo" />
               {(search.data ?? []).map((c) => (
                 <Pressable key={c.id} testID={`na-customer-${c.fullName}`} role="button" onPress={() => setPicked(c)} style={styles.result}>
-                  <Text style={{ fontWeight: "600", color: colors.text }}>{c.fullName}</Text>
+                  <Text style={{ fontWeight: "600", color: colors.text }}>
+                    {c.fullName}
+                    {c.noShows ? <Text style={{ color: colors.danger }}>{` · ${c.noShows} ${c.noShows === 1 ? "falta" : "faltas"}`}</Text> : null}
+                  </Text>
                   <Text variant="small">{c.phone ? phoneToDisplay(c.phone) : (c.email ?? "")}</Text>
                 </Pressable>
               ))}

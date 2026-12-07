@@ -43,6 +43,7 @@ export default function Confirm() {
       router.replace(`/b/${slug}/pronto?id=${r.id}&status=${r.status}&barbeiro=${encodeURIComponent(r.barberName)}&t=${encodeURIComponent(r.startsAt)}` as never);
     } catch (e) {
       if (e instanceof ApiError && e.code === "SLOT_UNAVAILABLE") return setError("Esse horário acabou de ser ocupado. Volte e escolha outro.");
+      if (e instanceof ApiError && e.code === "BOOKING_BLOCKED") return setError(`Não foi possível agendar pelo app. Para marcar, fale direto com a ${o?.name ?? "barbearia"}.`);
       if (e instanceof ApiError && e.code === "EMAIL_NOT_VERIFIED") return setError("Confirme seu e-mail pelo link que enviamos e tente de novo.");
       setError(e instanceof Error ? e.message : "Não foi possível agendar.");
     }

@@ -11,6 +11,7 @@ import type { Database } from "../../infra/db/client.js";
 import { withDbContext, type Tx } from "../../infra/db/context.js";
 import { auditLogs, barbers, customers, organizations } from "../../infra/db/schema/index.js";
 import { AppError, errors } from "../../shared/errors.js";
+import { isBlocked, recentNoShows } from "../no-shows/index.js";
 import { hhmm, localDate, localMinutes } from "../scheduling/index.js";
 
 /**
@@ -61,11 +62,13 @@ export async function listCustomers(db: Database, ctx: Ctx, q: { q: string; orde
       phone: string | null;
       has_account: boolean;
       visits: number;
+      no_shows: number;
       last_visit: string | null;
       next_at: string | null;
     }>(sql`
       select c.id, c.full_name, c.phone, c.user_id is not null as has_account,
              (count(a.id) filter (where a.status = 'completed'))::int as visits,
+             (count(a.id) filter (where a.status = 'no_show'))::int as no_shows,
              max(a.starts_at) filter (where a.status = 'completed') as last_visit,
              min(a.starts_at) filter (where a.status in ('pending', 'confirmed') and a.starts_at > now()) as next_at
         from customers c
@@ -81,6 +84,7 @@ export async function listCustomers(db: Database, ctx: Ctx, q: { q: string; orde
         phone: r.phone,
         hasAccount: r.has_account,
         visits: Number(r.visits),
+        noShows: Number(r.no_shows),
         lastVisitAt: iso(r.last_visit),
         nextAt: iso(r.next_at),
       })),
@@ -95,7 +99,10 @@ async function detailIn(tx: Tx, ctx: Ctx, id: string): Promise<CustomerDetail> {
   if (scope.restricted && !scope.barberId) throw notFound();
   const [c] = await tx.select().from(customers).where(and(eq(customers.id, id), eq(customers.organizationId, ctx.orgId)));
   if (!c) throw notFound();
-  const [org] = await tx.select({ tz: organizations.timezone }).from(organizations).where(eq(organizations.id, ctx.orgId));
+  const [org] = await tx
+    .select({ tz: organizations.timezone, threshold: organizations.noShowBlockThreshold })
+    .from(organizations)
+    .where(eq(organizations.id, ctx.orgId));
   const mine = scope.barberId ? sql` and a.barber_id = ${scope.barberId}` : sql``;
   const { rows } = await tx.execute<{
     id: string;
@@ -129,6 +136,8 @@ async function detailIn(tx: Tx, ctx: Ctx, id: string): Promise<CustomerDetail> {
     };
   });
   const done = all.filter((a) => a.status === "completed");
+  const recent = scope.restricted ? 0 : await recentNoShows(tx, [c.id]);
+  const threshold = org?.threshold ?? 0;
   return {
     id: c.id,
     fullName: c.fullName,
@@ -143,6 +152,9 @@ async function detailIn(tx: Tx, ctx: Ctx, id: string): Promise<CustomerDetail> {
       cancelled: all.filter((a) => a.status === "cancelled").length,
       spentCents: done.reduce((n, a) => n + a.totalPriceCents, 0),
     },
+    bookingBlock: scope.restricted
+      ? null
+      : { threshold, recentNoShows: recent, blocked: isBlocked(threshold, recent), forgivenAt: iso(c.noShowForgivenAt) },
     appointments: all,
     canEdit: !scope.restricted,
   };
@@ -196,6 +208,21 @@ export async function updateCustomer(db: Database, ctx: Ctx, id: string, input: 
       // Na auditoria só os nomes dos campos: dados pessoais não vão para o log.
       await tx.insert(auditLogs).values({ organizationId: ctx.orgId, actorUserId: ctx.userId, action: "customer.update", entityType: "customer", entityId: id, metadata: { changed: Object.keys(changes) } });
     }
+    return detailIn(tx, ctx, id);
+  });
+}
+
+/** Dono/gerente libera o agendamento online de quem foi bloqueado por faltas (P-35). */
+export async function forgiveNoShows(db: Database, ctx: Ctx, id: string): Promise<CustomerDetail> {
+  requireStaff(ctx);
+  return withDbContext(db, ctxOf(ctx), async (tx) => {
+    const [c] = await tx
+      .update(customers)
+      .set({ noShowForgivenAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(customers.id, id), eq(customers.organizationId, ctx.orgId)))
+      .returning({ id: customers.id });
+    if (!c) throw notFound();
+    await tx.insert(auditLogs).values({ organizationId: ctx.orgId, actorUserId: ctx.userId, action: "customer.forgive_no_shows", entityType: "customer", entityId: id, metadata: {} });
     return detailIn(tx, ctx, id);
   });
 }
