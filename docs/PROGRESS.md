@@ -7,6 +7,7 @@
 
 | Data | Evento |
 |---|---|
+| 2026-12-06 | Pedido "faça todos" (agenda e relacionamento, entregas A–G). Entrega A: visão da semana na agenda (7 dias com contagem, previsto e ocupação; tocar abre o dia ou o agendamento) e intervalo de almoço aplicado a todos os dias de uma vez |
 | 2026-12-06 | Fase 5 (gestão do dono, antes do lançamento) planejada: caixa, faturamento e relatórios, comissões, despesas, pacotes/clube, fidelidade. Entrega 1: caixa — receber no detalhe do agendamento (forma, desconto, gorjeta), estorno com motivo, aba Financeiro com o caixa do dia e fechamento (ADR-054) |
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
@@ -44,6 +45,11 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Agenda — entrega A: semana e almoço
+- [x] Agenda: alternar Dia/Semana (celular e computador); semana com os 7 dias, agendamentos, quantidade, previsto e barra de ocupação; tocar no dia abre o dia, tocar no agendamento abre o detalhe
+- [x] Horários (barbearia e profissional): "Intervalo de almoço" corta o horário em todos os dias abertos de uma vez
+- [x] Funções puras em `@barber/shared` (`applyBreak`, `occupancy`) com testes (`schedule-helpers.test.ts`); e2e web
 
 ### Fase 5, entrega 1 — Caixa (ADR-054)
 - [x] Banco: `payments` (forma, bruto, desconto, valor, gorjeta, estorno) e `cash_closings`, com RLS forçada e um recebimento válido por agendamento

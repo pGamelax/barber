@@ -354,8 +354,9 @@ try {
   await tab(page, "mais");
   await (await byTestId(page, "go-hours")).click();
   await byTestId(page, "hours-suggestion");
-  await (await byTestId(page, "day-1-end-0")).fill("1200");
-  await (await byTestId(page, "day-1-add")).click();
+  // Intervalo de almoço de uma vez em todos os dias abertos.
+  await (await byTestId(page, "day-break-apply")).click();
+  if ((await val("day-1-end-0")) !== "12:00" || (await val("day-1-start-1")) !== "13:00") throw new Error("intervalo de almoço não aplicado");
   await (await byTestId(page, "day-1-end-1")).fill("1900");
   await (await byTestId(page, "day-1-copy")).click();
   if ((await val("day-5-end-1")) !== "19:00" || (await val("day-5-end-0")) !== "12:00") throw new Error("copiar segunda não repetiu as faixas");
@@ -369,7 +370,7 @@ try {
   await byTestId(page, "hours-saved");
   await page.reload();
   if ((await val("day-6-end-0")) !== "14:00" || (await val("day-1-start-1")) !== "13:00") throw new Error("horário não persistiu");
-  step("funcionamento com almoço, copiar para os outros dias, sobreposição avisada, salvo e mantido");
+  step("funcionamento com intervalo de almoço aplicado a todos os dias, copiar para os outros dias, sobreposição avisada, salvo e mantido");
   await page.screenshot({ path: `${SHOTS}13-horarios-desktop.png`, fullPage: true });
 
   await (await byTestId(page, "hours-section-profissionais")).click();
@@ -452,6 +453,14 @@ try {
   await byTestId(page, `appt-Ana Souza-09:00`);
   if (!(await (await byTestId(page, `appt-Ana Souza-10:00`)).textContent())?.includes("Cancelado")) throw new Error("cancelado some da agenda");
   step("cancelar libera o horário; tocar num trecho livre agenda ali, com cliente que já veio");
+  await (await byTestId(page, "view-week")).click();
+  await byTestId(page, `week-appt-Ana Souza-${wed}-09:00`);
+  if (!(await (await byTestId(page, `week-count-${wed}`)).textContent())?.startsWith("1 ·")) throw new Error("contagem da semana");
+  await page.waitForFunction(() => !document.querySelector('[data-testid="agenda-week"]')?.textContent?.includes("…"), null, { timeout: 10_000 });
+  await page.screenshot({ path: `${SHOTS}16b-agenda-semana-desktop.png` });
+  await (await byTestId(page, `week-appt-Ana Souza-${wed}-09:00`)).click();
+  await byTestId(page, "appt-panel");
+  step("visão da semana: dias lado a lado com contagem e ocupação; tocar abre o agendamento no dia");
   await page.screenshot({ path: `${SHOTS}16-agenda-desktop.png`, fullPage: true });
 
   const agendaUrl = page.url();

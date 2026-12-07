@@ -116,3 +116,44 @@ export const timeOffOutput = z.object({
   canDelete: z.boolean(),
 });
 export type TimeOff = z.infer<typeof timeOffOutput>;
+
+const fromMinutes = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+/**
+ * Intervalo fixo (ex.: almoço 12:00–13:00) aplicado a todos os dias: corta as faixas que o cruzam
+ * e descarta pedaços vazios. Dias fechados continuam fechados. Faixas de outros formatos passam
+ * intactas (o editor valida depois).
+ */
+export function applyBreak<R extends { weekday: number; start: string; end: string }>(ranges: readonly R[], start: string, end: string): R[] {
+  const bs = toMinutes(start);
+  const be = toMinutes(end);
+  if (!(bs < be)) return [...ranges];
+  return ranges.flatMap((r) => {
+    if (!timeOfDay.safeParse(r.start).success || !timeOfDay.safeParse(r.end).success) return [r];
+    const s = toMinutes(r.start);
+    const e = toMinutes(r.end);
+    if (e <= bs || s >= be) return [r];
+    const parts: R[] = [];
+    if (s < bs) parts.push({ ...r, end: fromMinutes(bs) });
+    if (e > be) parts.push({ ...r, start: fromMinutes(be) });
+    return parts;
+  });
+}
+
+/** Ocupação: minutos agendados (sem cancelados e faltas) sobre minutos de trabalho, de 0 a 1. */
+export function occupancy(
+  barbers: readonly {
+    working: readonly { start: string; end: string }[];
+    appointments: readonly { status: string; startTime: string; endTime: string }[];
+  }[],
+): { workMinutes: number; bookedMinutes: number; rate: number } {
+  let work = 0;
+  let booked = 0;
+  for (const b of barbers) {
+    work += b.working.reduce((n, w) => n + toMinutes(w.end) - toMinutes(w.start), 0);
+    booked += b.appointments
+      .filter((a) => a.status !== "cancelled" && a.status !== "no_show")
+      .reduce((n, a) => n + Math.max(0, (toMinutes(a.endTime) || 24 * 60) - toMinutes(a.startTime)), 0);
+  }
+  return { workMinutes: work, bookedMinutes: booked, rate: work ? Math.min(1, booked / work) : 0 };
+}
