@@ -13,6 +13,8 @@ import {
 } from "./modules/notifications/email-job.js";
 import { runMaintenance } from "./modules/notifications/maintenance-job.js";
 import { runReminders } from "./modules/notifications/reminder-job.js";
+import { makePushHandler, type PushJobData } from "./modules/notifications/push-job.js";
+import { ExpoPushSender } from "./infra/push/expo.js";
 
 /**
  * Processo worker (ADR-019, ADR-028): relay do outbox + consumidores das filas pg-boss.
@@ -61,6 +63,11 @@ await boss.work<EmailJobData>(
     links: { clientUrl: env.CLIENT_PUBLIC_URL },
     log,
   }),
+);
+await boss.work<PushJobData>(
+  QUEUES.push.name,
+  { batchSize: 10, pollingIntervalSeconds: 1 },
+  makePushHandler({ sender: new ExpoPushSender(env.EXPO_ACCESS_TOKEN), pool, log }),
 );
 await boss.work(QUEUES.reminders.name, async () => {
   await runReminders(pool, log);

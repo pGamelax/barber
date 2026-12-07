@@ -148,6 +148,18 @@ Ver [infra/backup/README.md](infra/backup/README.md).
 
 Criados por `infra/postgres/init/01-roles.sh` (idempotente).
 
+### Push no celular (Expo, ADR-052)
+
+O Expo Go não recebe push (desde o SDK 53): é preciso um *development build*. Sem a configuração abaixo os apps funcionam normalmente, só sem push.
+
+1. Conta gratuita em expo.dev. Em `apps/mobile` e em `apps/cliente`: `npx eas-cli login` e `npx eas-cli init` (grava `extra.eas.projectId` no `app.json`; não é segredo, pode ir para o Git).
+2. Android: crie um projeto no Firebase, gere a chave de conta de serviço do FCM v1 e envie em expo.dev › projeto › Credentials (ou `npx eas-cli credentials`).
+3. iOS: conta Apple Developer; o `eas build` cria a chave de push (APNs) sozinho.
+4. Gere e instale o app de desenvolvimento: `npx eas-cli build --profile development --platform android` (ou `ios`) e rode `npx expo start --dev-client`.
+5. Opcional: se ativar "Enhanced security for push" no expo.dev, ponha o token em `EXPO_ACCESS_TOKEN` no `.env.worker`.
+
+A gestão pede a permissão ao entrar; o app do cliente, logo depois de marcar um horário. Os avisos saem pelo worker (fila `push`).
+
 ### E-mail (Resend)
 
 1. No Resend, adicione o domínio (testes: `clashdata.pro`) e crie no DNS os registros SPF/DKIM que ele mostrar; espere o status **Verified**.

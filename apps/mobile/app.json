@@ -44,6 +44,12 @@
         {
           "locationWhenInUsePermission": "Usada só quando você marca onde fica a barbearia, para clientes por perto a encontrarem."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#3BE38B"
+        }
       ]
     ],
     "experiments": {

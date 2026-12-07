@@ -20,6 +20,7 @@ let orgId: string;
 let withAccount: string;
 let noAccount: string;
 let clientEmail: string;
+let clientId: string;
 const log = pino({ level: "silent" });
 const H = 3_600_000;
 
@@ -94,6 +95,7 @@ beforeAll(async () => {
   });
   const client = await signUp(app);
   clientEmail = client.email;
+  clientId = client.userId;
   withAccount = (
     await su.query(
       `insert into customers (organization_id, user_id, full_name, email) values ($1, $2, 'Joana Lima', $3) returning id`,
@@ -127,6 +129,12 @@ describe("lembretes", () => {
       to: clientEmail,
       data: { services: ["Corte"], totalCents: 4500 },
     });
+    // Push junto do e-mail (ADR-052).
+    const push = (
+      await su.query(`select payload from outbox_events where event_type = 'push.send' and payload->'userIds' ? $1 and payload->>'title' = 'Lembrete do seu horário'`, [clientId])
+    ).rows;
+    expect(push).toHaveLength(1);
+    expect(push[0].payload).toMatchObject({ app: "cliente", url: "/horarios" });
   });
 
   it("2 h antes: confirmado recebe; marcado há pouco não recebe o de 24 h nem o de 2 h", async () => {

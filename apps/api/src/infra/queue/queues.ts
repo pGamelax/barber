@@ -15,6 +15,11 @@ export const QUEUES = {
       expireInSeconds: 60,
     },
   },
+  /** Push no celular (ADR-052): envio pelo serviço da Expo. */
+  push: {
+    name: "push",
+    options: { retryLimit: 5, retryDelay: 30, retryBackoff: true, expireInSeconds: 60 },
+  },
   /** Lembretes ao cliente (ADR-051): varredura a cada 5 min. */
   reminders: {
     name: "reminders",
@@ -34,6 +39,7 @@ export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]["name"];
 /** Tipo de evento do outbox → fila que o processa. Eventos sem fila são só registro (marcados como despachados). */
 export const EVENT_ROUTES: Record<string, QueueName | undefined> = {
   "email.send": "email",
+  "push.send": "push",
   "organization.created": undefined,
 };
 

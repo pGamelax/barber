@@ -1,5 +1,6 @@
 import { Link } from "expo-router";
 import { View } from "react-native";
+import { unregisterPush } from "@/features/push";
 import { authClient } from "@/lib/auth-client";
 import { Avatar, Button, colors, radius, Screen, ScreenHeader, space, Text } from "@/ui";
 
@@ -19,7 +20,7 @@ export default function Account() {
               <Text variant="small">{session.user.email}</Text>
             </View>
           </View>
-          <Button testID="signout" variant="secondary" label="Sair" onPress={() => void authClient.signOut()} />
+          <Button testID="signout" variant="secondary" label="Sair" onPress={() => void unregisterPush().then(() => authClient.signOut())} />
         </>
       ) : (
         <>

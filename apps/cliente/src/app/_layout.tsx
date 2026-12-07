@@ -9,6 +9,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { registerPush, usePushTaps } from "@/features/push";
 import { authClient } from "@/lib/auth-client";
 import { colors, KeyboardRoot } from "@/ui";
 
@@ -58,11 +59,20 @@ export default function RootLayout() {
   );
 }
 
-/** Sessão sem e-mail confirmado não vale: encerra (entrar de novo pede a confirmação). */
+/**
+ * Sessão sem e-mail confirmado não vale: encerra (entrar de novo pede a confirmação).
+ * Com sessão válida, registra o aparelho para push sem abrir o pedido do sistema (o pedido
+ * aparece depois de agendar, na tela "pronto"). Tocar no aviso abre a tela dele.
+ */
 function UnverifiedSignOut() {
   const { data: session } = authClient.useSession();
+  usePushTaps();
+  const pushUser = session?.user.emailVerified ? session.user.id : null;
   useEffect(() => {
     if (session && session.user.emailVerified === false) void authClient.signOut();
   }, [session]);
+  useEffect(() => {
+    if (pushUser) void registerPush({ ask: false });
+  }, [pushUser]);
   return null;
 }

@@ -19,6 +19,8 @@ const workerEnvSchema = z
     TZ_MAINTENANCE: z.string().default("America/Sao_Paulo"),
     /** App do cliente na web: links dos e-mails de agendamento (Meus horários, marcar de novo). */
     CLIENT_PUBLIC_URL: z.url().default("http://localhost:8082"),
+    /** Opcional: token de acesso da Expo, se o envio de push exigir (Access token no expo.dev). */
+    EXPO_ACCESS_TOKEN: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.RESEND_API_KEY) {

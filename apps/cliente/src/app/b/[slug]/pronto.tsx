@@ -1,5 +1,7 @@
 import { Link, useLocalSearchParams } from "expo-router";
+import { useEffect } from "react";
 import { View } from "react-native";
+import { registerPush } from "@/features/push";
 import { dayLabel, usePublicOrg } from "@/features/booking";
 import { Banner, Button, colors, Icon, Screen, space, Text } from "@/ui";
 
@@ -10,6 +12,10 @@ export default function Done() {
   const when = new Date(t);
   const date = when.toLocaleDateString("en-CA", { timeZone: tz });
   const time = when.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  // Momento certo para pedir permissão de aviso: acabou de marcar e quer o lembrete.
+  useEffect(() => {
+    void registerPush({ ask: true });
+  }, []);
   return (
     <Screen>
       <View style={{ alignItems: "center", gap: space.md, paddingTop: space.xxl }}>
