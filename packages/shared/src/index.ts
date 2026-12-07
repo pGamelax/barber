@@ -8,3 +8,4 @@ export * from "./booking.js";
 export * from "./customers.js";
 export * from "./push.js";
 export * from "./billing.js";
+export * from "./cash.js";

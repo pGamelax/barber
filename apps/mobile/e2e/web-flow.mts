@@ -35,7 +35,7 @@ async function byTestId(page: Page, id: string) {
 }
 
 /** Abre uma aba da barbearia (pílula no celular, menu lateral no computador). */
-async function tab(page: Page, name: "index" | "agenda" | "clientes" | "equipe" | "mais") {
+async function tab(page: Page, name: "index" | "agenda" | "clientes" | "equipe" | "financeiro" | "mais") {
   await (await byTestId(page, `tab-${name}`)).click();
 }
 
@@ -454,8 +454,43 @@ try {
   step("cancelar libera o horário; tocar num trecho livre agenda ali, com cliente que já veio");
   await page.screenshot({ path: `${SHOTS}16-agenda-desktop.png`, fullPage: true });
 
-  // Fase 3, entrega 3: o dono publica a página e pega o link (ADR-048).
   const agendaUrl = page.url();
+  // Fase 5, entrega 1: caixa (ADR-054). Um atendimento que já começou (gravado direto no
+  // banco, como se tivesse sido marcado mais cedo) é concluído e recebido no detalhe.
+  const orgIdNow = new URL(page.url()).pathname.split("/")[2];
+  const cashDb = new pg.Client({ connectionString: DB });
+  await cashDb.connect();
+  const started = await cashDb.query(
+    `with b as (select id from barbers where organization_id = $1 and display_name = $2),
+          c as (select id from customers where organization_id = $1 and full_name = 'Ana Souza'),
+          s as (select id, name, duration_minutes, price_cents from services where organization_id = $1 and name = 'Barba'),
+          a as (insert into appointments (organization_id, barber_id, customer_id, status, source, starts_at, ends_at, blocked_until, total_price_cents)
+                select $1, b.id, c.id, 'confirmed', 'manual', now() - interval '15 minutes', now() + interval '5 minutes', now() + interval '5 minutes', s.price_cents from b, c, s returning id)
+     insert into appointment_services (appointment_id, organization_id, service_id, position, service_name, duration_minutes, buffer_after_minutes, price_cents)
+     select a.id, $1, s.id, 0, s.name, s.duration_minutes, 0, s.price_cents from a, s returning appointment_id`,
+    [orgIdNow, pro],
+  );
+  await cashDb.end();
+  const startedId = started.rows[0].appointment_id as string;
+  const todaySp = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  await page.goto(`${WEB}/barbearia/${orgIdNow}/agenda/${startedId}?data=${todaySp}`);
+  await (await byTestId(page, "appt-receive")).click();
+  await (await byTestId(page, "pay-method-pix")).click();
+  await (await byTestId(page, "pay-tip")).fill("5,00");
+  await (await byTestId(page, "pay-confirm")).click();
+  await byTestId(page, "appt-paid");
+  step("caixa: atendimento iniciado é concluído e recebido (forma, gorjeta)");
+  await tab(page, "financeiro");
+  await page.waitForFunction(() => document.querySelector('[data-testid="cash-method-pix"]')?.textContent?.includes("R$"), null, { timeout: 10_000 });
+  if (!(await (await byTestId(page, "cash-total")).textContent())?.startsWith("R$")) throw new Error("total do caixa");
+  await byTestId(page, "cash-pay-Ana Souza");
+  await (await byTestId(page, "cash-counted")).fill("0,00");
+  await (await byTestId(page, "cash-close")).click();
+  await byTestId(page, "cash-closed");
+  step("financeiro: caixa do dia com o recebimento, por forma; fechar o caixa com o contado");
+  await page.screenshot({ path: `${SHOTS}17-caixa-desktop.png`, fullPage: true });
+
+  // Fase 3, entrega 3: o dono publica a página e pega o link (ADR-048).
   await tab(page, "mais");
   // Fase 4: assinatura (sem Asaas configurado no e2e: teste grátis e "em breve").
   await (await byTestId(page, "go-billing")).click();

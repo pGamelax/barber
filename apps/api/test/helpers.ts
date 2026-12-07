@@ -98,6 +98,16 @@ export async function seedOrg(
     `seed-key-${unique()}`,
     appt.rows[0].id,
   ]);
+  // Caixa (ADR-054): um recebimento e um fechamento.
+  await su.query(
+    `insert into payments (organization_id, appointment_id, barber_id, customer_id, method, gross_cents, amount_cents, received_by)
+     values ($1, $2, $3, $4, 'pix', 5000, 5000, $5)`,
+    [orgId, appt.rows[0].id, barberId, customerId, ownerId],
+  );
+  await su.query(
+    `insert into cash_closings (organization_id, date, totals, expected_cash_cents, counted_cash_cents, closed_by) values ($1, current_date, '{}', 0, 0, $2)`,
+    [orgId, ownerId],
+  );
   return { orgId, ownerId, barberId, customerId, serviceId };
 }
 

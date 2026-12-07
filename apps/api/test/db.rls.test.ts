@@ -24,6 +24,8 @@ const TENANT_TABLES = [
   "appointment_services",
   "booking_idempotency",
   "media_files",
+  "payments",
+  "cash_closings",
 ];
 /** Só o worker usa (sem grant para a API): RLS forçada mesmo assim. */
 const WORKER_ONLY_TABLES = ["appointment_reminders"];

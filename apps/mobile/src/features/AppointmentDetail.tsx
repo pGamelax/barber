@@ -2,6 +2,8 @@ import { APPOINTMENT_STATUS_LABEL, formatBRL } from "@barber/shared";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { dayLabel, useAgenda, useAppointmentStatus } from "@/features/agenda";
+import { PaymentSection } from "@/features/Checkout";
+import { useOrganization } from "@/features/organizations";
 import { phoneToDisplay } from "@/lib/format";
 import {
   Banner,
@@ -17,7 +19,7 @@ import {
 
 const ACTION_LABEL = {
   confirmed: "Confirmar",
-  completed: "Concluir atendimento",
+  completed: "Concluir sem receber agora",
   no_show: "Não compareceu",
   cancelled: "Cancelar agendamento",
 } as const;
@@ -38,6 +40,8 @@ export function AppointmentDetailBody({
   onDone: () => void;
 }) {
   const agenda = useAgenda(orgId, date);
+  const org = useOrganization(orgId);
+  const staff = org.data?.myRole === "owner" || org.data?.myRole === "manager";
   const status = useAppointmentStatus(orgId);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
@@ -180,6 +184,8 @@ export function AppointmentDetailBody({
             </Text>
           ) : null}
 
+          <PaymentSection orgId={orgId} a={found.a} staff={staff} onDone={() => undefined} />
+
           {cancelling ? (
             <View style={styles.card}>
               <TextField
@@ -223,7 +229,7 @@ export function AppointmentDetailBody({
                   <Button
                     key={s}
                     testID={`status-${s}`}
-                    variant={s === "no_show" ? "secondary" : "primary"}
+                    variant={s === "confirmed" ? "primary" : s === "completed" && found.a.canReceive ? "ghost" : "secondary"}
                     label={ACTION_LABEL[s]}
                     loading={status.isPending && status.variables?.status === s}
                     onPress={() =>
@@ -247,7 +253,7 @@ export function AppointmentDetailBody({
           {found.a.status === "cancelled" ||
           found.a.status === "no_show" ||
           found.a.status === "completed" ? (
-            <Tag>Este agendamento está encerrado.</Tag>
+            <Tag>{found.a.status === "completed" && !found.a.payment ? "Concluído · a receber" : "Este agendamento está encerrado."}</Tag>
           ) : null}
         </View>
       ) : null}

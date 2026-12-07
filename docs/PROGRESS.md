@@ -1,12 +1,13 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-06
-**Fase atual:** FASE 4 — Assinatura SaaS + avisos e lembretes — **entregas concluídas, aguardando a configuração do Asaas (sandbox) e a aprovação para encerrar**. Fase 3 encerrada em 2026-12-06.
+**Fase atual:** FASE 5 — Gestão do dono (aba Financeiro) — entrega 1 (caixa) concluída. Fase 4 com entregas concluídas, aguardando a configuração do Asaas (sandbox) para encerrar.
 
 ## Histórico
 
 | Data | Evento |
 |---|---|
+| 2026-12-06 | Fase 5 (gestão do dono, antes do lançamento) planejada: caixa, faturamento e relatórios, comissões, despesas, pacotes/clube, fidelidade. Entrega 1: caixa — receber no detalhe do agendamento (forma, desconto, gorjeta), estorno com motivo, aba Financeiro com o caixa do dia e fechamento (ADR-054) |
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
@@ -43,6 +44,12 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Fase 5, entrega 1 — Caixa (ADR-054)
+- [x] Banco: `payments` (forma, bruto, desconto, valor, gorjeta, estorno) e `cash_closings`, com RLS forçada e um recebimento válido por agendamento
+- [x] API: receber (conclui o confirmado já iniciado), estornar, caixa do dia, fechar o caixa; agenda devolve o recebimento e se dá para receber
+- [x] Gestão: "Receber" no detalhe do agendamento; aba Financeiro com o caixa do dia (totais, por forma, a receber, recebimentos, fechamento)
+- [x] Testes: `cash.test.ts` (regras, permissões, totais, estorno, fechamento, isolamento) e catálogo de RLS; e2e web com receber e fechar o caixa
 
 ### Foto dos profissionais e teclado (pedido antes da entrega 3)
 - [x] Foto do profissional: escolher, recortar quadrada e reduzir no app; trocar e remover; o próprio profissional troca a dele ("Mais → Minha foto")

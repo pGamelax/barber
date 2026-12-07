@@ -14,7 +14,7 @@ export default function OrgLayout() {
   const wide = useIsWide();
   const insets = useSafeAreaInsets();
   // Barbeiro vê a aba Clientes só com quem já atendeu (P-21, ADR-050).
-  const hidden = org.data?.myRole === "barber" ? ["equipe"] : [];
+  const hidden = org.data?.myRole === "barber" ? ["equipe", "financeiro"] : [];
 
   useEffect(() => {
     if (org.data) void saveLastOrg(org.data.id);
@@ -31,6 +31,7 @@ export default function OrgLayout() {
         <Tabs.Screen name="index" options={{ title: "Hoje" }} />
         <Tabs.Screen name="agenda" options={{ title: "Agenda" }} />
         <Tabs.Screen name="clientes" options={{ title: "Clientes" }} />
+        <Tabs.Screen name="financeiro" options={{ title: "Financeiro" }} />
         <Tabs.Screen name="equipe" options={{ title: "Equipe" }} />
         <Tabs.Screen name="mais" options={{ title: "Mais" }} />
       </Tabs>

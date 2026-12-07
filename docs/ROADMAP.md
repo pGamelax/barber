@@ -142,19 +142,22 @@ Decisões: e-mail 24 h e 2 h antes, push no celular; cobrança por profissional 
 
 ---
 
-## FASE 5 — Financeiro
-- `PaymentGateway` + provedor aprovado (P-01/P-02); intenção de pagamento; webhooks; estornos
-- Planos, preços, assinaturas, faturas, webhooks de assinatura, carência e inadimplência (P-12)
-- Gestão de planos/assinaturas no admin; visão financeira do OWNER; venda da assinatura fora do app iOS (P-03)
+## FASE 5 — Gestão do dono: aba Financeiro [rev. 4, planejada em 2026-12-06, antes do lançamento]
+A assinatura SaaS saiu desta fase (feita na Fase 4, ADR-053). Pagamento online do cliente pelo app segue para depois do lançamento (P-02). Entregas, nesta ordem:
+1. **Caixa:** receber o atendimento (forma de pagamento, desconto, gorjeta), estorno com motivo, caixa do dia e fechamento com o dinheiro contado (ADR-054) ✅
+2. **Faturamento e relatórios:** por período, profissional, serviço e forma de pagamento; ticket médio; comparação com o período anterior
+3. **Comissões:** percentual por profissional (e por serviço, se preciso), fechamento por período e o que pagar a cada um (P-33)
+4. **Despesas e lucro:** despesas por categoria, recorrentes, resultado do mês
+5. **Pacotes e clube:** pacotes de serviços pré-pagos e plano mensal do cliente, com saldo e uso na agenda
+6. **Fidelidade:** pontos ou "a cada N cortes, um grátis"
 
-**Aceite:** assinatura de webhook inválida rejeitada; reentrega sem efeito duplicado; eventos fora de ordem não regridem estado; pagamento após expiração tratado; organização inadimplente perde acesso conforme P-12 sem perda de dados; testes no sandbox do provedor.
+**Aceite:** valores em centavos inteiros e conferidos contra dados de teste; nenhum recebimento duplicado; estorno não apaga o registro; barbeiro não vê o financeiro da barbearia; isolamento entre barbearias em todas as tabelas novas.
 
 ---
 
 ## FASE 6 — Complementos
 - Push (tokens, envio pela fila, lembretes, preferências) e central de notificações
 - Avaliações com moderação
-- Relatórios (agenda, faturamento por período/profissional/serviço)
 - Admin: indicadores globais, histórico de operações, suporte, painel de filas com falhas e reprocessamento
 - Melhorias de UX
 
