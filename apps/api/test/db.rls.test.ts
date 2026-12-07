@@ -25,6 +25,8 @@ const TENANT_TABLES = [
   "booking_idempotency",
   "media_files",
 ];
+/** Só o worker usa (sem grant para a API): RLS forçada mesmo assim. */
+const WORKER_ONLY_TABLES = ["appointment_reminders"];
 
 let su: pg.Pool;
 let app: pg.Pool;
@@ -53,7 +55,7 @@ describe("catálogo de segurança", () => {
         and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped)
         and c.relname not in ('outbox_events', 'audit_logs')`);
     const tables = rows.map((r) => r.relname).sort();
-    expect(tables).toEqual([...TENANT_TABLES.filter((t) => t !== "organizations")].sort());
+    expect(tables).toEqual([...TENANT_TABLES.filter((t) => t !== "organizations"), ...WORKER_ONLY_TABLES].sort());
     for (const r of rows) {
       expect({ table: r.relname, rls: r.rls, forced: r.forced }).toEqual({ table: r.relname, rls: true, forced: true });
     }

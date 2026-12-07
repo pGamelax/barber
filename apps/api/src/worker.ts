@@ -12,6 +12,7 @@ import {
   type EmailJobData,
 } from "./modules/notifications/email-job.js";
 import { runMaintenance } from "./modules/notifications/maintenance-job.js";
+import { runReminders } from "./modules/notifications/reminder-job.js";
 
 /**
  * Processo worker (ADR-019, ADR-028): relay do outbox + consumidores das filas pg-boss.
@@ -61,6 +62,10 @@ await boss.work<EmailJobData>(
     log,
   }),
 );
+await boss.work(QUEUES.reminders.name, async () => {
+  await runReminders(pool, log);
+});
+await boss.schedule(QUEUES.reminders.name, "*/5 * * * *", {});
 await boss.work(QUEUES.maintenance.name, async () => {
   await runMaintenance(pool, log);
 });

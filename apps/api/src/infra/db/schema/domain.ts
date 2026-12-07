@@ -547,3 +547,30 @@ export const mediaFiles = pgTable(
     index("media_files_org_idx").on(t.organizationId),
   ],
 );
+
+/**
+ * Lembretes enviados ao cliente (Fase 4, ADR-051): uma linha por agendamento e tipo. A chave
+ * primária garante um lembrete só, mesmo com o worker reiniciando ou rodando duas vezes.
+ * Só o worker escreve (BYPASSRLS); a API não lê.
+ */
+export const appointmentReminders = pgTable(
+  "appointment_reminders",
+  {
+    appointmentId: uuid("appointment_id").notNull(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    kind: text("kind").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: "appointment_reminders_pkey", columns: [t.appointmentId, t.kind] }),
+    foreignKey({
+      name: "appointment_reminders_appointment_fk",
+      columns: [t.appointmentId, t.organizationId],
+      foreignColumns: [appointments.id, appointments.organizationId],
+    }),
+    check("appointment_reminders_kind", sql`${t.kind} in ('24h', '2h')`),
+    index("appointment_reminders_org_idx").on(t.organizationId),
+  ],
+);
