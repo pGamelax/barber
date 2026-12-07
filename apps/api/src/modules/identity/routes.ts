@@ -80,9 +80,11 @@ export function identityRoutes(deps: AppDeps, guards: Guards) {
       if (Date.now() - actor.sessionCreatedAt.getTime() > DELETE_ACCOUNT_MAX_SESSION_AGE_MS) {
         throw new AppError(ErrorCode.RECENT_LOGIN_REQUIRED, 403, "Entre novamente para confirmar a exclusão da conta");
       }
-      await withDbContext(deps.db, { scope: "self", userId: actor.userId }, (tx) =>
-        tx.execute(sql`select app.delete_my_account()`),
-      );
+      await withDbContext(deps.db, { scope: "self", userId: actor.userId }, async (tx) => {
+        // Aparelhos para push (ADR-052) saem junto: a conta some, os avisos também.
+        await tx.execute(sql`delete from push_tokens where user_id = ${actor.userId}`);
+        await tx.execute(sql`select app.delete_my_account()`);
+      });
       return reply.status(204).send();
     });
   };

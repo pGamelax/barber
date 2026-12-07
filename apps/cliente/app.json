@@ -37,6 +37,12 @@
         {
           "locationWhenInUsePermission": "Usada para mostrar barbearias perto de você."
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#3BE38B"
+        }
       ]
     ],
     "experiments": {

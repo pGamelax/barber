@@ -5,6 +5,7 @@ import {
 } from "@expo-google-fonts/space-grotesk";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
+import { registerPush, usePushTaps } from "@/features/push";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -40,6 +41,12 @@ function RootNavigator() {
   useEffect(() => {
     if (session && session.user.emailVerified === false) void authClient.signOut();
   }, [session]);
+  // Push (ADR-052): ao entrar, pede a permissão e registra o aparelho para esta conta.
+  usePushTaps();
+  const pushUser = session?.user.emailVerified ? session.user.id : null;
+  useEffect(() => {
+    if (pushUser) void registerPush({ ask: true });
+  }, [pushUser]);
   // Fonte dos títulos (ADR-041). Se falhar, segue com a fonte do sistema.
   const [fontsLoaded, fontError] = useFonts({
     SpaceGrotesk_600SemiBold,

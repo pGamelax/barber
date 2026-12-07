@@ -8,7 +8,7 @@ import {
   organizations,
   users,
 } from "../../infra/db/schema/index.js";
-import { enqueueEmail } from "../../shared/outbox.js";
+import { enqueueEmail, enqueuePush } from "../../shared/outbox.js";
 
 export type AppointmentEmailKind = "received" | "confirmed" | "cancelled";
 
@@ -47,6 +47,7 @@ export async function notifyCustomer(
       barberName: barbers.displayName,
       customerName: customers.fullName,
       email: users.email,
+      userId: users.id,
     })
     .from(appointments)
     .innerJoin(organizations, eq(organizations.id, appointments.organizationId))
@@ -111,6 +112,16 @@ export async function notifyCustomer(
         to,
         data,
       },
+      org.id,
+    );
+  }
+  // Push no app do cliente (ADR-052): confirmação e cancelamento pela barbearia.
+  if (kind === "confirmed") {
+    await enqueuePush(tx, { userIds: [row.userId], app: "cliente", title: "Horário confirmado", body: `${org.name} · ${data.when} com ${row.barberName}`, url: "/horarios" }, org.id);
+  } else if (kind === "cancelled" && (opts.by ?? "barbershop") === "barbershop") {
+    await enqueuePush(
+      tx,
+      { userIds: [row.userId], app: "cliente", title: "Horário cancelado", body: `${org.name} cancelou seu horário de ${data.when}.${opts.reason ? ` Motivo: ${opts.reason}` : ""}`, url: `/b/${org.slug}` },
       org.id,
     );
   }

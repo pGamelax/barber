@@ -15,3 +15,19 @@ export async function enqueueEmail(dbOrTx: Database | Tx, email: EmailJob, organ
     payload: email,
   });
 }
+
+/** Aviso no celular (ADR-052): destinatários por conta; o worker busca os aparelhos na hora. */
+export interface PushJob {
+  userIds: string[];
+  app: "gestao" | "cliente";
+  title: string;
+  body: string;
+  /** Tela a abrir ao tocar (caminho do app). */
+  url?: string;
+}
+
+export async function enqueuePush(dbOrTx: Database | Tx, push: PushJob, organizationId?: string): Promise<void> {
+  const userIds = [...new Set(push.userIds)];
+  if (!userIds.length) return;
+  await dbOrTx.insert(outboxEvents).values({ organizationId: organizationId ?? null, eventType: "push.send", payload: { ...push, userIds } });
+}

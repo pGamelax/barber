@@ -61,12 +61,13 @@ export async function runReminders(
         state: string | null;
         barber_name: string;
         customer_name: string;
+        user_id: string | null;
         email: string | null;
         services: string[] | null;
       }>(
         `select a.id, a.organization_id, a.starts_at, a.total_price_cents, o.cancellation_window_minutes,
                 o.name as org_name, o.slug, o.timezone, o.phone, o.address_line, o.address_number, o.district, o.city, o.state,
-                b.display_name as barber_name, c.full_name as customer_name, u.email,
+                b.display_name as barber_name, c.full_name as customer_name, u.email, u.id as user_id,
                 (select array_agg(s.service_name order by s.position) from appointment_services s where s.appointment_id = a.id) as services
            from appointments a
            join organizations o on o.id = a.organization_id
@@ -114,6 +115,17 @@ export async function runReminders(
           [r.organization_id, payload],
         );
         emails++;
+        // Push no app do cliente (ADR-052), junto do e-mail.
+        if (r.user_id) {
+          const push = {
+            userIds: [r.user_id],
+            app: "cliente",
+            title: d.kind === "24h" ? "Lembrete do seu horário" : "Seu horário é daqui a pouco",
+            body: `${r.org_name} · ${payload.data.when} com ${r.barber_name}`,
+            url: "/horarios",
+          };
+          await client.query(`insert into outbox_events (organization_id, event_type, payload) values ($1, 'push.send', $2)`, [r.organization_id, push]);
+        }
       }
     }
     await client.query("commit");

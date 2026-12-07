@@ -9,6 +9,14 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-052 — Push no celular (Expo) para cliente e barbearia
+**Status:** Aprovada (2026-12-06, Fase 4, entrega 2; canal escolhido pelo responsável)
+**Avisos:** cliente: horário confirmado, cancelado pela barbearia (com motivo) e os lembretes de 24 h e 2 h (junto do e-mail, ADR-051). Barbearia (dono, gerentes e o profissional do horário, se tiver conta; nunca quem fez a ação): agendamento novo, pedido para confirmar e cancelamento pelo cliente. Tocar no aviso abre a tela (agenda do dia, Meus horários, página da barbearia).
+**Aparelhos:** `push_tokens` (token da Expo, conta, app, plataforma), escopo `self` com RLS forçada: cada pessoa só vê e apaga os seus. Registrar usa `app.claim_push_token()` (SECURITY DEFINER): quem tem o token está com o aparelho e passa a ser o dono dele (troca de conta no mesmo celular). Sair da conta remove o aparelho; excluir a conta apaga todos.
+**Envio:** evento `push.send` no outbox na mesma transação da mudança, só com as contas (os tokens são buscados pelo worker na hora do envio). Fila `push` → serviço de push da Expo por HTTP, em lotes de 100; `DeviceNotRegistered` apaga o token; 4xx é permanente, 429/5xx repetem. `EXPO_ACCESS_TOKEN` opcional.
+**Permissão:** a gestão pede ao entrar; o app do cliente só depois de marcar um horário (e registra em silêncio se já tiver permissão). Web e Expo Go: sem push, sem erro.
+**Dependência nova:** `expo-notifications` ~58.1.11 nos dois apps (o pacote oficial do Expo para push).
+
 ### ADR-051 — Lembretes ao cliente por e-mail (24 h e 2 h antes)
 **Status:** Aprovada (2026-12-06, Fase 4, entrega 1; canais escolhidos pelo responsável: e-mail 24 h e 2 h antes, push depois)
 **Como:** uma varredura do worker a cada 5 min (fila `reminders`, agendada no pg-boss) grava em `appointment_reminders` (chave agendamento + tipo) os lembretes que entraram na janela e, **na mesma transação**, o e-mail no outbox. Sem um job por agendamento: cancelar, remarcar ou mudar status não deixa job órfão, e o worker parado por um tempo só retoma (a janela evita lembrete atrasado demais).

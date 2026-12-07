@@ -24,7 +24,7 @@ import {
 } from "../../infra/db/schema/index.js";
 import { AppError, errors } from "../../shared/errors.js";
 import { insertAppointment } from "../appointments/index.js";
-import { notifyCustomer } from "../notifications/index.js";
+import { notifyCustomer, notifyStaff } from "../notifications/index.js";
 import {
   addDays,
   computeSlots,
@@ -494,6 +494,7 @@ export async function createCustomerBooking(
           created.id,
           status === "confirmed" ? "confirmed" : "received",
         );
+        await notifyStaff(tx, created.id, status === "confirmed" ? "new" : "request", actor.userId);
         const [b] = await tx
           .select({ name: barbers.displayName })
           .from(barbers)
@@ -651,6 +652,7 @@ export async function cancelMyAppointment(
           metadata: { by: "customer", from: a.status },
         });
       await notifyCustomer(tx, id, "cancelled", { by: "customer" });
+      await notifyStaff(tx, id, "cancelled_by_customer", userId);
     },
   );
 }

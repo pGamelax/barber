@@ -574,3 +574,28 @@ export const appointmentReminders = pgTable(
     index("appointment_reminders_org_idx").on(t.organizationId),
   ],
 );
+
+/**
+ * Aparelhos para push (Fase 4, ADR-052): token do serviço de push da Expo, da conta e do app.
+ * Um token é de uma conta por vez (o aparelho troca de conta: app.claim_push_token). Escopo
+ * `self` (RLS): cada pessoa só vê e apaga os próprios; o worker lê para enviar.
+ */
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    token: text("token").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    app: text("app").notNull(),
+    platform: text("platform").notNull(),
+    createdAt,
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("push_tokens_app", sql`${t.app} in ('gestao', 'cliente')`),
+    check("push_tokens_platform", sql`${t.platform} in ('ios', 'android')`),
+    check("push_tokens_format", sql`${t.token} ~ '^Expo(nent)?PushToken\\[[A-Za-z0-9_-]{10,200}\\]$'`),
+    index("push_tokens_user_idx").on(t.userId, t.app),
+  ],
+);

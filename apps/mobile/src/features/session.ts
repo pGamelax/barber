@@ -1,3 +1,4 @@
+import { unregisterPush } from "@/features/push";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { authClient } from "@/lib/auth-client";
@@ -6,6 +7,7 @@ import { authClient } from "@/lib/auth-client";
 export function useSignOut() {
   const qc = useQueryClient();
   return async () => {
+    await unregisterPush();
     qc.clear();
     await authClient.signOut();
   };

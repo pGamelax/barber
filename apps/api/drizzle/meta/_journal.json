@@ -127,6 +127,20 @@
       "when": 1796604431816,
       "tag": "0017_appointment_reminders_security",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796606475376,
+      "tag": "0018_push_tokens",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796606475963,
+      "tag": "0019_push_tokens_security",
+      "breakpoints": true
     }
   ]
 }
