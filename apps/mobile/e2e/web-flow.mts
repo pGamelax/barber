@@ -542,6 +542,36 @@ try {
   await page3.waitForFunction(() => document.querySelector('[data-testid="mine-status-11:00"]')?.textContent === "Confirmado", null, { timeout: 10_000 });
   step("o pedido aparece na agenda da barbearia; o dono confirma e o cliente vê 'Confirmado'");
 
+  // Fase 3, entrega 3c: aba Clientes (computador: lista à esquerda, ficha à direita).
+  await tab(page, "clientes");
+  await (await byTestId(page, "cust-search")).fill("Joana");
+  await (await byTestId(page, `cust-${buyer.name}`)).click();
+  await page.getByTestId("cust-name-title").filter({ visible: true, hasText: "Joana Cliente" }).waitFor({ timeout: 10_000 });
+  await page.getByText("Usa o app").filter({ visible: true }).waitFor();
+  await (await byTestId(page, "cust-notes")).fill("Prefere máquina 2");
+  await (await byTestId(page, "cust-notes-save")).click();
+  await page.getByText("Salvo.").filter({ visible: true }).waitFor();
+  await (await byTestId(page, "cust-edit")).click();
+  await (await byTestId(page, "cust-phone")).fill("11 95555-0000");
+  await (await byTestId(page, "cust-save")).click();
+  await page.getByText("11 95555-0000").filter({ visible: true }).waitFor();
+  await page.screenshot({ path: `${SHOTS}16c-clientes-desktop.png` });
+  step("aba Clientes: busca, ficha ao lado com 'Usa o app', observações salvas e telefone editado");
+  await (await byTestId(page, "new-customer")).click();
+  await (await byTestId(page, "nc-name")).fill("Carlos Balcão");
+  await (await byTestId(page, "nc-phone")).fill("11 95555-0000");
+  await (await byTestId(page, "nc-submit")).click();
+  await page.getByText("Este telefone já é de Joana Cliente").filter({ visible: true }).waitFor();
+  await (await byTestId(page, "nc-phone")).fill("11 94444-3333");
+  await (await byTestId(page, "nc-submit")).click();
+  await page.getByTestId("cust-name-title").filter({ visible: true, hasText: "Carlos Balcão" }).waitFor({ timeout: 10_000 });
+  await (await byTestId(page, "cust-schedule")).click();
+  // Na tela de agendamento, o cliente já aparece escolhido.
+  await byTestId(page, "na-services-Barba");
+  await page.getByText("Carlos Balcão").filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+  step("novo cliente: telefone repetido avisa de quem é; 'Agendar' na ficha abre o agendamento com ele escolhido");
+  await tab(page, "agenda");
+
   const mineCard = await byTestId(page3, "mine-11:00");
   await mineCard.getByRole("button", { name: "Cancelar horário" }).click();
   await mineCard.getByRole("button", { name: "Sim, cancelar" }).click();
