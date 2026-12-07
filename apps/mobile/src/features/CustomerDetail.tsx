@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import { dayLabel } from "@/features/agenda";
 import { useCustomer, useUpdateCustomer } from "@/features/customers";
-import { phoneFromInput, phoneToDisplay } from "@/lib/format";
+import { birthFromInput, birthToDisplay, maskBirth, phoneFromInput, phoneToDisplay } from "@/lib/format";
 import { Banner, Button, colors, fonts, LoadError, radius, space, Tag, Text, TextField } from "@/ui";
 
 /** Ficha do cliente (ADR-050): contato, números, observações internas e histórico. */
@@ -59,6 +59,7 @@ function Body({ orgId, c, canSchedule }: { orgId: string; c: CustomerDetail; can
         </View>
         {c.phone ? <Text style={styles.heroText}>{phoneToDisplay(c.phone)}</Text> : <Text style={styles.heroText}>Sem telefone</Text>}
         {c.email ? <Text style={styles.heroText}>{c.email}</Text> : null}
+        {c.birthDate ? <Text style={styles.heroText} testID="cust-birthday">{`Aniversário: ${birthToDisplay(c.birthDate)}`}</Text> : null}
         <Text style={styles.heroText}>Cliente desde {new Date(c.createdAt).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</Text>
         <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap", marginTop: 4 }}>
           {digits ? <DarkPill testID="cust-whatsapp" label="WhatsApp" onPress={() => void Linking.openURL(`https://wa.me/${digits}`)} /> : null}
@@ -154,17 +155,20 @@ function EditForm({ orgId, c, onDone }: { orgId: string; c: CustomerDetail; onDo
   const [name, setName] = useState(c.fullName);
   const [phone, setPhone] = useState(phoneToDisplay(c.phone));
   const [email, setEmail] = useState(c.email ?? "");
-  const [errors, setErrors] = useState<{ name?: string; phone?: string; email?: string; form?: string }>({});
+  const [birth, setBirth] = useState(birthToDisplay(c.birthDate));
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; email?: string; birth?: string; form?: string }>({});
 
   async function save() {
     const p = phoneFromInput(phone);
     const next: typeof errors = {};
     if (name.trim().length < 2) next.name = "Informe o nome.";
     if (p === undefined) next.phone = "Use DDD + número, ex.: 11 99999-0000.";
+    const b = birthFromInput(birth);
+    if (b === undefined) next.birth = "Use dia/mês (20/05) ou dia/mês/ano (20/05/1990).";
     setErrors(next);
     if (Object.keys(next).length) return;
     try {
-      await update.mutateAsync({ id: c.id, input: { fullName: name.trim(), phone: p ?? null, email: email.trim() } });
+      await update.mutateAsync({ id: c.id, input: { fullName: name.trim(), phone: p ?? null, email: email.trim(), birthDate: b ?? null } });
       onDone();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Não foi possível salvar.";
@@ -190,6 +194,7 @@ function EditForm({ orgId, c, onDone }: { orgId: string; c: CustomerDetail; onDo
         error={errors.email}
         hint={c.hasAccount ? "Os avisos de agendamento vão para o e-mail da conta do app." : undefined}
       />
+      <TextField testID="cust-birth" label="Aniversário (opcional)" value={birth} onChangeText={(t) => setBirth(maskBirth(t))} inputMode="numeric" keyboardType="number-pad" placeholder="20/05 ou 20/05/1990" error={errors.birth} />
       {errors.form ? <Banner tone="error">{errors.form}</Banner> : null}
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <Button testID="cust-save" label="Salvar" onPress={() => void save()} loading={update.isPending} />

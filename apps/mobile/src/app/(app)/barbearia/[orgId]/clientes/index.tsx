@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useContext, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { CustomerDetailBody } from "@/features/CustomerDetail";
+import { CustomerInsights } from "@/features/CustomerInsights";
 import { useCustomerList } from "@/features/customers";
 import { useOrganization } from "@/features/organizations";
 import { phoneToDisplay } from "@/lib/format";
@@ -19,6 +20,7 @@ export default function Customers() {
   const [query, setQuery] = useState("");
   const [q, setQ] = useState("");
   const [order, setOrder] = useState<"recent" | "name">("recent");
+  const [view, setView] = useState<"all" | "lapsed" | "birthdays">("all");
   const [selected, setSelected] = useState<string | null>(params.id ?? null);
   useEffect(() => {
     if (params.id) setSelected(params.id);
@@ -40,8 +42,28 @@ export default function Customers() {
   const shortWithTime = (iso: string) =>
     `${new Date(iso).toLocaleDateString("pt-BR", { timeZone: tz, weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "")} ${new Date(iso).toLocaleTimeString("pt-BR", { timeZone: tz, hour: "2-digit", minute: "2-digit" })}`;
 
-  const listView = (
+  const viewPicker = barber ? null : (
+    <Segmented
+      testID="cust-view"
+      label="Mostrar"
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "all", label: "Todos" },
+        { value: "lapsed", label: "Sumidos" },
+        { value: "birthdays", label: "Aniversários" },
+      ]}
+    />
+  );
+  const listView =
+    view !== "all" ? (
+      <View style={{ gap: space.md }}>
+        {viewPicker}
+        <CustomerInsights orgId={orgId} kind={view} onOpen={(id) => (wide ? setSelected(id) : router.push(`/barbearia/${orgId}/clientes/${id}` as never))} />
+      </View>
+    ) : (
     <View style={{ gap: space.md }}>
+      {viewPicker}
       <TextField testID="cust-search" label="Buscar" value={query} onChangeText={setQuery} placeholder={barber ? "Nome ou telefone" : "Nome, telefone ou e-mail"} autoCapitalize="none" />
       <Segmented
         testID="cust-order"

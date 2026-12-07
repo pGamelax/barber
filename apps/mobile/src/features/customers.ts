@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CreateCustomerInput, CustomerDetail, CustomerListOutput, UpdateCustomerInput } from "@barber/shared";
+import type { CreateCustomerInput, CustomerDetail, CustomerInsightsOutput, CustomerListOutput, UpdateCustomerInput } from "@barber/shared";
 import { api } from "@/lib/api";
 
 /** Aba Clientes (ADR-050). */
@@ -40,3 +40,12 @@ export const useUpdateCustomer = (orgId: string) =>
   useCustomerMutation(orgId, ({ id, input }: { id: string; input: UpdateCustomerInput }) =>
     api<CustomerDetail>(`/v1/orgs/${orgId}/customers/${id}`, { method: "PATCH", body: input }),
   );
+
+/** Relacionamento (entrega E): sumidos há `days` dias e aniversariantes da semana. */
+export function useCustomerInsights(orgId: string | undefined, days: number, enabled: boolean) {
+  return useQuery({
+    queryKey: ["customers-insights", orgId, days],
+    queryFn: () => api<CustomerInsightsOutput>(`/v1/orgs/${orgId}/customers/insights?days=${days}`),
+    enabled: !!orgId && enabled,
+  });
+}

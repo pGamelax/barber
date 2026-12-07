@@ -30,3 +30,28 @@ export function minutesLabel(min: number): string {
   const m = min % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
+
+/** Aniversário: "1990-05-20" → "20/05/1990"; ano 1904 (sem ano) → "20/05". */
+export function birthToDisplay(iso: string | null): string {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  return y === "1904" ? `${d}/${m}` : `${d}/${m}/${y}`;
+}
+
+/** "20/05/1990" → "1990-05-20"; "20/05" → "1904-05-20" (sem ano); vazio → null; inválido → undefined. */
+export function birthFromInput(text: string): string | null | undefined {
+  const t = text.trim();
+  if (!t) return null;
+  const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(t);
+  if (!m) return undefined;
+  const iso = `${m[3] ?? "1904"}-${m[2]!.padStart(2, "0")}-${m[1]!.padStart(2, "0")}`;
+  const d = new Date(`${iso}T12:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) return undefined;
+  return iso;
+}
+
+/** Máscara enquanto digita: "2005199" → "20/05/199". */
+export function maskBirth(text: string): string {
+  const d = text.replace(/\D/g, "").slice(0, 8);
+  return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/");
+}
