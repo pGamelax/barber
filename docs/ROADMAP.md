@@ -151,6 +151,15 @@ A assinatura SaaS saiu desta fase (feita na Fase 4, ADR-053). Pagamento online d
 5. **Pacotes e clube:** pacotes de serviços pré-pagos e plano mensal do cliente, com saldo e uso na agenda
 6. **Fidelidade:** pontos ou "a cada N cortes, um grátis"
 
+Pedido em 2026-12-06 ("faça todos"), entregas da agenda e do relacionamento, nesta ordem, antes das entregas 2–6 acima:
+- A. **Visão da semana e intervalo de almoço** ✅
+- B. **Remarcar e encaixe** (encaixe fora do expediente/almoço/bloqueio, nunca sobre outro cliente: `appointments_no_overlap`)
+- C. **Controle de faltas:** contador por cliente, aviso ao agendar, bloqueio opcional do agendamento online (P-35)
+- D. **WhatsApp:** mensagens prontas que abrem a conversa (confirmar amanhã, lembrete, chamar de volta); API oficial depois (P-34)
+- E. **Clientes sumidos e aniversariantes** (data de nascimento no cadastro)
+- F. **Avaliação depois do atendimento**, nota por profissional (P-36)
+- G. **Painel do início com números:** faturamento do dia e do mês, meta, ocupação, ticket médio, ranking
+
 **Aceite:** valores em centavos inteiros e conferidos contra dados de teste; nenhum recebimento duplicado; estorno não apaga o registro; barbeiro não vê o financeiro da barbearia; isolamento entre barbearias em todas as tabelas novas.
 
 ---

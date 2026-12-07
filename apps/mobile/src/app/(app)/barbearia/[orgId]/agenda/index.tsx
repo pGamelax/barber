@@ -5,6 +5,7 @@ import { useContext, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { addDays, dayLabel, dayNumber, todayIn, useAgenda, weekdayShort, weekStart } from "@/features/agenda";
 import { AgendaGrid } from "@/features/AgendaGrid";
+import { AgendaWeek } from "@/features/AgendaWeek";
 import { AppointmentDetailBody } from "@/features/AppointmentDetail";
 import { useOrganization } from "@/features/organizations";
 import { Avatar, Banner, Button, colors, Fab, fonts, Icon, IconButton, radius, Screen, ScreenHeader, space, TabBarInsetContext, Tag, Text, LoadError, useIsWide } from "@/ui";
@@ -20,6 +21,7 @@ export default function Agenda() {
   const today = todayIn(tz);
   const [date, setDate] = useState(params.data ?? today);
   const [only, setOnly] = useState<string | null>(null);
+  const [view, setView] = useState<"day" | "week">("day");
   const agenda = useAgenda(orgId, date);
   const tabInset = useContext(TabBarInsetContext);
   useEffect(() => {
@@ -35,7 +37,41 @@ export default function Agenda() {
   const wide = useIsWide();
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => setSelected(null), [date]);
-  const dateTitle = date === today ? `Hoje, ${dayLabel(date).toLowerCase()}` : dayLabel(date);
+  const dateTitle =
+    view === "week"
+      ? `Semana de ${dayLabel(week[0]!).slice(5)} a ${dayLabel(week[6]!).slice(5)}`
+      : date === today
+        ? `Hoje, ${dayLabel(date).toLowerCase()}`
+        : dayLabel(date);
+  const step = view === "week" ? 7 : 1;
+  const viewToggle = (
+    <View style={styles.toggle} role="tablist" aria-label="Visão da agenda">
+      {(["day", "week"] as const).map((v) => (
+        <Pressable key={v} testID={`view-${v}`} role="tab" aria-selected={view === v} onPress={() => setView(v)} style={[styles.toggleBtn, view === v && styles.toggleOn]}>
+          <Text style={{ fontWeight: "700", fontSize: 13, color: view === v ? colors.bg : colors.text }}>{v === "day" ? "Dia" : "Semana"}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+  const weekView = (
+    <AgendaWeek
+      orgId={orgId}
+      days={week}
+      today={today}
+      only={only}
+      wide={wide}
+      onOpenDay={(d) => {
+        setDate(d);
+        setView("day");
+      }}
+      onOpenAppointment={(d, id) => {
+        if (!wide) return router.push(`/barbearia/${orgId}/agenda/${id}?data=${d}` as never);
+        setDate(d);
+        setView("day");
+        setTimeout(() => setSelected(id), 0);
+      }}
+    />
+  );
 
   const filters =
     a && a.barbers.length > 1 ? (
@@ -73,13 +109,14 @@ export default function Agenda() {
             </Text>
           </View>
           <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
-            <IconButton icon="back" label="Dia anterior" onPress={() => setDate(addDays(date, -1))} testID="day-prev" />
+            {viewToggle}
+            <IconButton icon="back" label={view === "week" ? "Semana anterior" : "Dia anterior"} onPress={() => setDate(addDays(date, -step))} testID="day-prev" />
             <Pressable testID="go-today" role="button" onPress={() => setDate(today)} style={[styles.todayBtn, date === today && { opacity: 0.6 }]}>
               <Text style={{ color: colors.text, fontWeight: "700", fontSize: 13 }}>Hoje</Text>
             </Pressable>
-            <IconButton icon="chevron" label="Próximo dia" onPress={() => setDate(addDays(date, 1))} testID="day-next" />
+            <IconButton icon="chevron" label={view === "week" ? "Próxima semana" : "Próximo dia"} onPress={() => setDate(addDays(date, step))} testID="day-next" />
           </View>
-          <View style={{ flexDirection: "row", gap: 2 }} role="tablist" aria-label="Dias da semana">
+          {view === "day" ? <View style={{ flexDirection: "row", gap: 2 }} role="tablist" aria-label="Dias da semana">
             {week.map((d) => {
               const on = d === date;
               return (
@@ -89,8 +126,10 @@ export default function Agenda() {
                 </Pressable>
               );
             })}
-          </View>
+          </View> : null}
           <View style={{ flexDirection: "row", gap: space.lg, alignItems: "center", marginLeft: "auto" }}>
+            {view === "day" ? (
+              <>
             <Text variant="small">
               <Text style={{ color: colors.text, fontWeight: "700" }}>{live.length}</Text> {live.length === 1 ? "agendamento" : "agendamentos"}
             </Text>
@@ -102,6 +141,8 @@ export default function Agenda() {
                 <Text style={{ color: colors.text, fontWeight: "700" }}>{pending}</Text> aguardando
               </Text>
             ) : null}
+              </>
+            ) : null}
             {a?.canCreate ? <Button testID="new-appointment" label="+ Novo agendamento" onPress={() => newAppt(only ?? undefined)} /> : null}
           </View>
         </View>
@@ -109,7 +150,8 @@ export default function Agenda() {
         {agenda.isError ? <LoadError error={agenda.error} fallback="Não foi possível carregar a agenda." onRetry={() => void agenda.refetch()} /> : null}
         {agenda.isPending ? <Text>Carregando…</Text> : null}
         {a && a.barbers.length === 0 ? <Banner tone="info">Nenhum profissional ativo{a.canCreate ? ". Cadastre a equipe em Equipe." : " com agenda para você."}</Banner> : null}
-        {a && barbers.length ? (
+        {view === "week" ? weekView : null}
+        {view === "day" && a && barbers.length ? (
           <View style={{ flexDirection: "row", gap: space.lg, alignItems: "flex-start" }}>
             <View style={styles.gridBox}>
               <AgendaGrid barbers={barbers} nowMin={nowMin} selectedId={selected} onOpen={(ap) => setSelected(ap.id)} onFree={a.canCreate ? (b, start) => newAppt(b, start) : undefined} />
@@ -153,11 +195,15 @@ export default function Agenda() {
           </View>
           <IconButton icon="chevron" label="Próxima semana" onPress={() => setDate(addDays(date, 7))} testID="week-next" />
         </View>
-        <Text variant="title" testID="agenda-date">
-          {dateTitle}
-        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
+          <Text variant="title" testID="agenda-date" style={{ flex: 1 }}>
+            {dateTitle}
+          </Text>
+          {viewToggle}
+        </View>
 
         {filters}
+        {view === "week" ? weekView : null}
 
         {agenda.isError ? <LoadError error={agenda.error} fallback="Não foi possível carregar a agenda." onRetry={() => void agenda.refetch()} /> : null}
         {agenda.isPending ? <Text>Carregando…</Text> : null}
@@ -165,7 +211,7 @@ export default function Agenda() {
           <Banner tone="info">Nenhum profissional ativo{a.canCreate ? ". Cadastre a equipe em Equipe." : " com agenda para você."}</Banner>
         ) : null}
 
-        <View style={styles.columns}>
+        <View style={[styles.columns, view === "week" && { display: "none" }]}>
           {barbers.map((b) => (
             <BarberDay key={b.id} b={b} showName={(a?.barbers.length ?? 0) > 1} onOpen={(ap) => router.push(`/barbearia/${orgId}/agenda/${ap.id}?data=${date}` as never)} onFree={a?.canCreate ? (start) => newAppt(b.id, start) : undefined} />
           ))}
@@ -273,6 +319,9 @@ const styles = StyleSheet.create({
   panel: { width: 360, gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   dayChip: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: radius.md, minHeight: 52, justifyContent: "center", gap: 1 },
   dayChipOn: { backgroundColor: colors.cream },
+  toggle: { flexDirection: "row", padding: 3, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong },
+  toggleBtn: { minHeight: 32, paddingHorizontal: space.md, borderRadius: radius.pill, justifyContent: "center" },
+  toggleOn: { backgroundColor: colors.cream },
   filter: { minHeight: 36, paddingHorizontal: space.md + 2, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong, justifyContent: "center" },
   filterOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   columns: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },
