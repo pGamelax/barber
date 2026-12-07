@@ -160,6 +160,22 @@ O Expo Go não recebe push (desde o SDK 53): é preciso um *development build*. 
 
 A gestão pede a permissão ao entrar; o app do cliente, logo depois de marcar um horário. Os avisos saem pelo worker (fila `push`).
 
+### Assinatura (Asaas, ADR-053)
+
+Sem esta configuração a tela Assinatura mostra "em breve" e o teste grátis segue normal.
+
+1. Crie a conta de **sandbox** em sandbox.asaas.com e gere a chave de API (começa com `$aact_hmlg_`).
+2. No `apps/api/.env` **e** no `apps/api/.env.worker` (nunca no repositório):
+   ```
+   ASAAS_API_KEY=$aact_hmlg_...
+   ASAAS_ENV=sandbox
+   BILLING_BASE_CENTS=4990        # valor base por mês, em centavos
+   BILLING_PER_BARBER_CENTS=1990  # valor por profissional ativo, em centavos
+   ```
+   e, só no `apps/api/.env`, `ASAAS_WEBHOOK_TOKEN=` com um texto aleatório de 32+ caracteres.
+3. No painel do Asaas › Integrações › Webhooks: URL `https://<sua-api>/v1/webhooks/asaas`, o mesmo token em "Token de autenticação", e os eventos de **cobrança** (`PAYMENT_*`) e de **assinatura** (`SUBSCRIPTION_*`). Em desenvolvimento a API precisa de um endereço público (ex.: um túnel como cloudflared ou ngrok) para o Asaas chegar até ela.
+4. Produção: chave `$aact_prod_` e `ASAAS_ENV=production`.
+
 ### E-mail (Resend)
 
 1. No Resend, adicione o domínio (testes: `clashdata.pro`) e crie no DNS os registros SPF/DKIM que ele mostrar; espere o status **Verified**.

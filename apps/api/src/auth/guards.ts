@@ -1,9 +1,10 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, desc, eq, ne } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { OrgRole } from "@barber/shared";
 import { withDbContext } from "../infra/db/context.js";
-import { accounts, organizationMembers, platformAdmins } from "../infra/db/schema/index.js";
+import { accounts, organizationMembers, platformAdmins, subscriptions } from "../infra/db/schema/index.js";
+import { subscriptionAccess } from "../modules/billing/access.js";
 import { AppError, errors } from "../shared/errors.js";
 import type { AppDeps } from "../app.js";
 import { ErrorCode } from "@barber/shared";
@@ -29,6 +30,8 @@ declare module "fastify" {
     tenant?: TenantContext;
   }
 }
+
+const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /** Sessão de administrador precisa ser recente (ARCHITECTURE §5). */
 export const ADMIN_MAX_SESSION_AGE_MS = 12 * 60 * 60 * 1000;
@@ -91,6 +94,21 @@ export function makeGuards(deps: AppDeps) {
       );
       if (!member) throw errors.notFound();
       if (allowed && !allowed.includes(member.role)) throw errors.forbidden();
+      // P-12 / ADR-053: sem assinatura válida o painel fica só leitura (dados preservados);
+      // a própria assinatura continua acessível para regularizar.
+      if (!READ_METHODS.has(request.method) && !request.url.includes(`/v1/orgs/${orgId}/billing`)) {
+        const [s] = await withDbContext(deps.db, { scope: "tenant", orgId, userId: actor.userId }, (tx) =>
+          tx
+            .select({ status: subscriptions.status, trialEndsAt: subscriptions.trialEndsAt, graceUntil: subscriptions.graceUntil })
+            .from(subscriptions)
+            .where(eq(subscriptions.organizationId, orgId))
+            .orderBy(desc(subscriptions.createdAt))
+            .limit(1),
+        );
+        if (subscriptionAccess(s) === "blocked") {
+          throw new AppError(ErrorCode.SUBSCRIPTION_REQUIRED, 402, "Assinatura vencida: regularize em Mais › Assinatura para voltar a editar.");
+        }
+      }
       request.tenant = { orgId, role: member.role };
     };
   }

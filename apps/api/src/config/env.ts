@@ -38,6 +38,14 @@ const envSchema = z.object({
   APP_PUBLIC_URL: z.url().default("http://localhost:8081"),
   /** Endereço do app do cliente na web; o link compartilhado (/s/:slug) leva para <CLIENT_PUBLIC_URL>/b/<slug>. */
   CLIENT_PUBLIC_URL: z.url().default("http://localhost:8082"),
+  /** Assinatura pelo Asaas (ADR-053). Sem chave ou sem preços, a assinatura fica "em breve". */
+  ASAAS_API_KEY: z.string().optional(),
+  ASAAS_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+  /** Token do webhook (32+ caracteres), configurado também no painel do Asaas. */
+  ASAAS_WEBHOOK_TOKEN: z.string().min(32, "ASAAS_WEBHOOK_TOKEN precisa de 32+ caracteres").optional(),
+  /** Preço mensal (P-11): valor base + valor por profissional ativo, em centavos. */
+  BILLING_BASE_CENTS: z.coerce.number().int().positive().optional(),
+  BILLING_PER_BARBER_CENTS: z.coerce.number().int().min(0).optional(),
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   APPLE_CLIENT_ID: z.string().optional(),

@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useOrganization } from "@/features/organizations";
+import { billingTag, useBilling } from "@/features/billing";
 import { formatBRL } from "@barber/shared";
 import { todayIn, useAgenda } from "@/features/agenda";
 import { useSchedule } from "@/features/schedule";
@@ -55,6 +56,9 @@ export default function Today() {
   // "Hoje, 6 de dez" no fuso da barbearia (sem o ponto da abreviação).
   const today = `Hoje, ${new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: o?.timezone }).replace(/\.$/, "")}`;
   const path = (p: string) => router.push(`/barbearia/${orgId}${p}` as never);
+  const billing = useBilling(orgId);
+  const bill = billing.data;
+  const tag = bill ? billingTag(bill) : null;
   // O dono configura pelo assistente (um passo por vez); gerentes vão direto à tela.
   const owner = o?.myRole === "owner";
   const setup = (n: number, screen: string) => () =>
@@ -183,13 +187,24 @@ export default function Today() {
       {org.isError ? (
         <Banner tone="error">Barbearia não encontrada ou sem acesso.</Banner>
       ) : null}
+      {bill && staff && (bill.access === "blocked" || bill.status === "past_due" || (bill.status === "trialing" && (bill.daysLeft ?? 99) <= 3 && !bill.subscribed)) ? (
+        <Pressable testID="billing-alert" role="link" onPress={() => path("/mais/assinatura")}>
+          <Banner tone={bill.access === "blocked" || bill.status === "past_due" ? "error" : "info"}>
+            {bill.access === "blocked"
+              ? "Assinatura vencida: sua página está fora do ar e o painel ficou só para consulta. Toque para regularizar."
+              : bill.status === "past_due"
+                ? "Pagamento atrasado. Toque para pagar e manter sua página no ar."
+                : `Seu teste grátis termina em ${bill.daysLeft === 1 ? "1 dia" : `${bill.daysLeft} dias`}. Toque para assinar.`}
+          </Banner>
+        </Pressable>
+      ) : null}
 
       <View style={{ gap: 6 }}>
         <Text variant="display" testID="today">
           {today}
         </Text>
         <View style={{ flexDirection: "row", gap: space.sm }}>
-          <Tag tone="accent">Teste grátis</Tag>
+          {tag ? <Tag tone={tag.tone}>{tag.text}</Tag> : null}
           {o && !o.isPublished ? <Tag>Página não publicada</Tag> : null}
         </View>
       </View>

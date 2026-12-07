@@ -12,6 +12,7 @@ import {
   char,
   check,
   customType,
+  date,
   doublePrecision,
   foreignKey,
   index,
@@ -366,10 +367,22 @@ export const subscriptions = pgTable(
     cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
     canceledAt: timestamp("canceled_at", { withTimezone: true }),
     graceUntil: timestamp("grace_until", { withTimezone: true }),
+    // Cobrança pelo Asaas (ADR-053).
+    asaasCustomerId: text("asaas_customer_id"),
+    asaasSubscriptionId: text("asaas_subscription_id"),
+    /** Valor mensal atual em centavos e quantos profissionais ele cobre. */
+    valueCents: integer("value_cents"),
+    quantity: integer("quantity"),
+    /** Vencimento da cobrança paga mais recente (evento atrasado não regride o estado). */
+    paidThrough: date("paid_through"),
+    nextDueDate: date("next_due_date"),
+    pendingInvoiceUrl: text("pending_invoice_url"),
     createdAt,
     updatedAt,
   },
   (t) => [
+    uniqueIndex("subscriptions_asaas_subscription_key").on(t.asaasSubscriptionId),
+    check("subscriptions_value", sql`${t.valueCents} is null or ${t.valueCents} > 0`),
     uniqueIndex("subscriptions_one_current_per_org")
       .on(t.organizationId)
       .where(sql`${t.status} in ('trialing', 'active', 'past_due')`),
@@ -599,3 +612,16 @@ export const pushTokens = pgTable(
     index("push_tokens_user_idx").on(t.userId, t.app),
   ],
 );
+
+/**
+ * Eventos do Asaas recebidos pelo webhook (ADR-053). O id do evento é a chave: reentregas
+ * (o Asaas entrega "ao menos uma vez") são ignoradas. A API só grava (app.billing_record_event);
+ * o worker processa e marca `processed_at`.
+ */
+export const billingEvents = pgTable("billing_events", {
+  eventId: text("event_id").primaryKey(),
+  type: text("type").notNull(),
+  payload: jsonb("payload").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  processedAt: timestamp("processed_at", { withTimezone: true }),
+});

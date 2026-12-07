@@ -1,7 +1,7 @@
 # PROGRESS
 
 **Última atualização:** 2026-12-06
-**Fase atual:** FASE 4 — Assinatura SaaS + avisos e lembretes — **em andamento** (entrega 2 de 3). Fase 3 encerrada em 2026-12-06. Fase 2 encerrada em 2026-12-06.
+**Fase atual:** FASE 4 — Assinatura SaaS + avisos e lembretes — **entregas concluídas, aguardando a configuração do Asaas (sandbox) e a aprovação para encerrar**. Fase 3 encerrada em 2026-12-06.
 
 ## Histórico
 
@@ -12,6 +12,7 @@
 | 2026-12-05 | Fase 1, entrega 1: monorepo, API, banco com RLS, trava de agenda, autenticação e testes |
 | 2026-12-06 | Fase 1 encerrada; Fase 2 aprovada |
 | 2026-12-06 | Fase 2 encerrada (adiados: logo/fotos, mapa, limite por plano); Fase 3 replanejada: agenda + app do cliente em Expo (ADR-043) |
+| 2026-12-06 | Fase 4, entrega 3: assinatura pelo Asaas — base + por profissional, assinar com CPF/CNPJ, webhook idempotente, carência de 7 dias, painel só leitura sem assinatura (ADR-053) |
 | 2026-12-06 | Fase 4, entrega 2: push no celular — cliente (confirmação, cancelamento, lembretes) e barbearia (agendamento novo, pedido, cancelamento); aparelhos por conta (ADR-052) |
 | 2026-12-06 | Fase 4 aprovada (assinatura + avisos). Entrega 1: lembretes por e-mail 24 h e 2 h antes (ADR-051). Cobrança por profissional e Asaas aprovados |
 | 2026-12-06 | Fase 3, entrega 3c: aba Clientes na gestão — busca, ficha com observações e histórico, cadastro e edição; barbeiro vê só quem atendeu (ADR-050). Conta única entre os apps aprovada (P-32) |

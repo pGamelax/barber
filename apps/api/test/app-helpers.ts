@@ -8,7 +8,10 @@ import { createDb, createPool } from "../src/infra/db/client.js";
 import { testUrls } from "./env.js";
 
 /** App completo para testes de rota (app.inject), conectando como barber_app. */
-export async function buildTestApp(overrides: Partial<Pick<AppDeps, "cep">> = {}): Promise<{ app: FastifyInstance; pool: pg.Pool }> {
+export async function buildTestApp(
+  overrides: Partial<Pick<AppDeps, "cep" | "asaas">> = {},
+  envExtra: Record<string, string> = {},
+): Promise<{ app: FastifyInstance; pool: pg.Pool }> {
   const env = loadEnv({
     NODE_ENV: "test",
     LOG_LEVEL: "silent",
@@ -17,6 +20,7 @@ export async function buildTestApp(overrides: Partial<Pick<AppDeps, "cep">> = {}
     BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-123",
     TRUSTED_ORIGINS: "http://localhost:3000",
     REQUIRE_EMAIL_VERIFICATION: "false",
+    ...envExtra,
   });
   const pool = createPool(env.DATABASE_URL, 10);
   const db = createDb(pool);

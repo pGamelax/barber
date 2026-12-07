@@ -18,6 +18,7 @@ import { registerAuthRoutes } from "./auth/plugin.js";
 import type { Env } from "./config/env.js";
 import type { Database } from "./infra/db/client.js";
 import { CepService } from "./modules/address/cep.js";
+import type { AsaasClient } from "./infra/billing/asaas.js";
 import { addressRoutes } from "./modules/address/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 import { identityRoutes } from "./modules/identity/routes.js";
@@ -29,6 +30,7 @@ import { agendaRoutes } from "./modules/agenda/routes.js";
 import { bookingRoutes } from "./modules/booking/routes.js";
 import { customersRoutes } from "./modules/customers/routes.js";
 import { pushRoutes } from "./modules/push/routes.js";
+import { billingRoutes } from "./modules/billing/routes.js";
 import { AppError, mapDatabaseError } from "./shared/errors.js";
 
 export interface AppDeps {
@@ -38,6 +40,8 @@ export interface AppDeps {
   auth: Auth;
   /** Opcional para os testes injetarem provedores falsos. */
   cep?: CepService;
+  /** Asaas (ADR-053); testes injetam um falso. */
+  asaas?: AsaasClient;
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
@@ -127,6 +131,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(bookingRoutes(deps, guards));
   await app.register(customersRoutes(deps, guards));
   await app.register(pushRoutes(deps, guards));
+  await app.register(billingRoutes(deps, guards));
   await app.register(adminRoutes(deps, guards));
   await app.register(addressRoutes(deps.cep ?? new CepService(), guards));
 
