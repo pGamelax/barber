@@ -31,6 +31,7 @@ import { bookingRoutes } from "./modules/booking/routes.js";
 import { customersRoutes } from "./modules/customers/routes.js";
 import { pushRoutes } from "./modules/push/routes.js";
 import { billingRoutes } from "./modules/billing/routes.js";
+import { cashRoutes } from "./modules/cash/routes.js";
 import { AppError, mapDatabaseError } from "./shared/errors.js";
 
 export interface AppDeps {
@@ -132,6 +133,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(customersRoutes(deps, guards));
   await app.register(pushRoutes(deps, guards));
   await app.register(billingRoutes(deps, guards));
+  await app.register(cashRoutes(deps, guards));
   await app.register(adminRoutes(deps, guards));
   await app.register(addressRoutes(deps.cep ?? new CepService(), guards));
 

@@ -23,6 +23,7 @@ import {
   customers,
   organizations,
   services,
+  payments,
 } from "../../infra/db/schema/index.js";
 import { AppError, errors } from "../../shared/errors.js";
 import { insertAppointment } from "../appointments/index.js";
@@ -179,6 +180,12 @@ const isActive = (s: AppointmentStatus) =>
   (ACTIVE as readonly string[]).includes(s);
 
 /** Mudanças de status que quem pede pode fazer (o banco ainda valida a transição). */
+/** Receber no caixa (ADR-054): equipe ou o próprio profissional, atendimento já iniciado ou concluído. */
+export function canReceive(ctx: Ctx, mine: string | null, a: { status: AppointmentStatus; barberId: string; startsAt: Date }, now: number): boolean {
+  if (!STAFF.includes(ctx.role) && a.barberId !== mine) return false;
+  return a.status === "completed" || (a.status === "confirmed" && a.startsAt.getTime() <= now);
+}
+
 function allowedStatus(
   ctx: Ctx,
   mine: string | null,
@@ -241,7 +248,7 @@ export async function getAgenda(
       const apIds = visible.flatMap((b) =>
         day.appointmentsFor(b.id).map((a) => a.id),
       );
-      const [svc, cus] = apIds.length
+      const [svc, cus, pays] = apIds.length
         ? await Promise.all([
             tx
               .select()
@@ -263,8 +270,12 @@ export async function getAgenda(
                   ),
                 ),
               ),
+            tx
+              .select()
+              .from(payments)
+              .where(and(inArray(payments.appointmentId, apIds), isNull(payments.voidedAt))),
           ])
-        : [[], []];
+        : [[], [], []];
       const now = Date.now();
       const fmt = (d: Date) => hhmm(localMinutes(d.getTime(), tz));
 
@@ -339,6 +350,13 @@ export async function getAgenda(
                 totalPriceCents: a.totalPriceCents,
                 notes: a.customerNotes,
                 allowedStatus: allowedStatus(ctx, mine, a, now),
+                payment: (() => {
+                  const p = pays.find((x) => x.appointmentId === a.id);
+                  return p
+                    ? { id: p.id, method: p.method, grossCents: p.grossCents, discountCents: p.discountCents, amountCents: p.amountCents, tipCents: p.tipCents, receivedAt: p.receivedAt.toISOString() }
+                    : null;
+                })(),
+                canReceive: canReceive(ctx, mine, a, now) && !pays.some((x) => x.appointmentId === a.id),
               };
             }),
           };

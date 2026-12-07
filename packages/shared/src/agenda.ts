@@ -1,3 +1,4 @@
+import { paymentSummary } from "./cash.js";
 import { z } from "zod";
 
 /** Agenda (Fase 3, entrega 1). Horas exibidas no fuso da barbearia. */
@@ -32,6 +33,10 @@ export const agendaAppointment = z.object({
   notes: z.string().nullable(),
   /** Status para os quais quem pediu pode mudar este agendamento agora. */
   allowedStatus: z.array(status),
+  /** Recebimento válido no caixa (ADR-054), se houver. */
+  payment: paymentSummary.nullable(),
+  /** Quem pediu pode receber agora (concluir e receber, ou receber um concluído sem pagamento). */
+  canReceive: z.boolean(),
 });
 export type AgendaAppointment = z.infer<typeof agendaAppointment>;
 

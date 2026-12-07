@@ -9,6 +9,16 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-054 — Caixa: receber o atendimento e fechar o dia
+**Status:** Aprovada (2026-12-06, Fase 5, entrega 1; regras de dinheiro em P-33, implementadas como recomendação)
+**Receber (`POST /appointments/:id/checkout`):** forma (dinheiro, Pix, débito, crédito, outro), desconto e gorjeta. Só a partir do horário de início; confirmado vira concluído na mesma transação; concluído sem recebimento pode ser recebido depois. Uma linha em `payments` por recebimento: `amount = gross − discount` (check no banco), no máximo um recebimento válido por agendamento (índice único parcial). Valor bruto = total do agendamento.
+**Quem:** dono e gerente recebem qualquer atendimento; o barbeiro só os próprios (de outro: 404). Estorno, caixa do dia e fechamento: só dono e gerente.
+**Estorno:** nunca apaga; marca `voided_at`, quem e o motivo (mín. 3 caracteres). Sai dos totais e o atendimento volta para "a receber".
+**Caixa do dia (`GET /cash/:date`, dia no fuso da barbearia):** totais por forma, gorjetas, descontos, número de atendimentos, lista de recebimentos (estornados riscados), concluídos sem recebimento ("a receber") e dinheiro esperado na gaveta (dinheiro recebido + gorjetas em dinheiro).
+**Fechamento (`PUT /cash/:date/closing`):** dinheiro contado, observação; guarda os totais do momento e a diferença; pode fechar de novo (corrige). Tudo na auditoria (`payment.create`, `payment.void`, `cash.close`).
+**Banco:** `payments` e `cash_closings` com RLS forçada, FKs compostas, `organization_id` imutável e sem DELETE.
+**Apps:** detalhe do agendamento com "Receber" (forma em botões, desconto, gorjeta, total na hora) e o recebimento depois de pago; nova aba **Financeiro** (oculta para barbeiro) com o caixa do dia.
+
 ### ADR-053 — Assinatura da barbearia pelo Asaas (valor base + por profissional)
 **Status:** Aprovada (2026-12-06, Fase 4, entrega 3; P-01 Asaas e P-11 por profissional aprovados; valores ainda a definir)
 **Preço:** `BILLING_BASE_CENTS + BILLING_PER_BARBER_CENTS × profissionais ativos` (mínimo 1), mensal. Sem chave do Asaas ou sem preços configurados, a assinatura aparece como "em breve" (nada de valor inventado).
@@ -288,6 +298,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
 | P-28 | Emulador do R2 em desenvolvimento/CI (**reaberta 2026-12-05**: o MinIO retirou as imagens Docker do Docker Hub e do Quay) | Decidir antes dos uploads da Fase 2. Candidatos: RustFS (compatível com S3, imagem Docker oficial) ou um bucket R2 de desenvolvimento separado (sem emulador, comportamento idêntico ao de produção; CI usaria o emulador). Nada no código depende disso hoje | 🟡 Fase 2 |
+| P-33 | Regras de dinheiro do caixa e das comissões | **Implementada como recomendação, aguarda confirmação:** faturamento = valor recebido no caixa (não o preço da agenda); gorjeta é 100% do profissional e fica fora da comissão; desconto reduz a base da comissão; dono e gerente operam o caixa, o barbeiro recebe só os próprios atendimentos. | 🟡 antes das comissões (Fase 5, entrega 3) |
 | P-32 | Conta única ou separada entre o app da barbearia e o app do cliente | **Recomendação: conta única** (já é como funciona). A mesma pessoa pode ser dona/barbeiro e cliente de outras barbearias com um só login; o que cada app mostra vem do papel (membro da barbearia ou cliente), não de outra conta. E-mail confirmado é obrigatório nos dois (fora dos testes não dá para desligar). | ✅ aprovada (2026-12-06) |
 | P-31 | Política de exclusão de conta (LGPD) | **Implementada como recomendação, aguarda confirmação:** login recente (15 min); bloqueada se o usuário for o único proprietário de uma barbearia; usuário anonimizado; credenciais, sessões e 2FA apagados; registros de cliente nas barbearias perdem nome/contato/notas, mas o histórico de agendamentos fica (sem dados pessoais); perfil profissional fica sem vínculo com a conta. Validar com jurídico antes do lançamento | 🟡 antes do lançamento |
 | P-29 | Metas de recuperação (camadas 2 e 3 prontas: dump diário criptografado + teste semanal; PITR com WAL-G no lançamento) | RPO ≤ 5 min (WAL-G entrega ~1 min), RTO ≤ 2 h; retenção PITR 7–14 dias, dumps diários 35 dias, mensais 12 meses. | 🟡 Fase 1 (dev) / Fase 7 |

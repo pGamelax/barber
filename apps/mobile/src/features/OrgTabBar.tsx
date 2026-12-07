@@ -8,6 +8,7 @@ export const TABS: { name: string; label: string; icon: IconName; path: string }
   { name: "index", label: "Hoje", icon: "home", path: "" },
   { name: "agenda", label: "Agenda", icon: "calendar", path: "/agenda" },
   { name: "clientes", label: "Clientes", icon: "user", path: "/clientes" },
+  { name: "financeiro", label: "Financeiro", icon: "cash", path: "/financeiro" },
   { name: "equipe", label: "Equipe", icon: "users", path: "/equipe" },
   { name: "mais", label: "Mais", icon: "more", path: "/mais" },
 ];

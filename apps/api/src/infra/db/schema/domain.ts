@@ -625,3 +625,74 @@ export const billingEvents = pgTable("billing_events", {
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
   processedAt: timestamp("processed_at", { withTimezone: true }),
 });
+
+// ---------------------------------------------------------------- financeiro (Fase 5)
+
+export const paymentMethod = pgEnum("payment_method", ["cash", "pix", "debit", "credit", "other"]);
+
+/**
+ * Recebimento de um atendimento no caixa (Fase 5, ADR-054). Valores em centavos: `gross` é o
+ * total dos serviços, `amount` = gross − desconto (o que entra como faturamento), gorjeta à
+ * parte (é do profissional). Estorno não apaga: marca `voided_at` com motivo. Um recebimento
+ * válido por atendimento.
+ */
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    appointmentId: uuid("appointment_id").notNull(),
+    barberId: uuid("barber_id").notNull(),
+    customerId: uuid("customer_id").notNull(),
+    method: paymentMethod("method").notNull(),
+    grossCents: integer("gross_cents").notNull(),
+    discountCents: integer("discount_cents").notNull().default(0),
+    amountCents: integer("amount_cents").notNull(),
+    tipCents: integer("tip_cents").notNull().default(0),
+    note: text("note"),
+    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    receivedBy: uuid("received_by")
+      .notNull()
+      .references(() => users.id),
+    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    voidedBy: uuid("voided_by").references(() => users.id),
+    voidReason: text("void_reason"),
+    createdAt,
+  },
+  (t) => [
+    unique("payments_id_org_key").on(t.id, t.organizationId),
+    foreignKey({ name: "payments_appointment_fk", columns: [t.appointmentId, t.organizationId], foreignColumns: [appointments.id, appointments.organizationId] }),
+    foreignKey({ name: "payments_barber_fk", columns: [t.barberId, t.organizationId], foreignColumns: [barbers.id, barbers.organizationId] }),
+    foreignKey({ name: "payments_customer_fk", columns: [t.customerId, t.organizationId], foreignColumns: [customers.id, customers.organizationId] }),
+    check("payments_values", sql`${t.grossCents} >= 0 and ${t.discountCents} >= 0 and ${t.discountCents} <= ${t.grossCents} and ${t.amountCents} = ${t.grossCents} - ${t.discountCents} and ${t.tipCents} >= 0 and ${t.tipCents} <= 100000`),
+    check("payments_void", sql`(${t.voidedAt} is null) = (${t.voidedBy} is null)`),
+    uniqueIndex("payments_one_valid_per_appointment").on(t.appointmentId).where(sql`${t.voidedAt} is null`),
+    index("payments_org_received_idx").on(t.organizationId, t.receivedAt),
+  ],
+);
+
+/** Fechamento do caixa de um dia (ADR-054): o que o sistema esperava e o que foi contado. */
+export const cashClosings = pgTable(
+  "cash_closings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id),
+    date: date("date").notNull(),
+    totals: jsonb("totals").notNull(),
+    expectedCashCents: integer("expected_cash_cents").notNull(),
+    countedCashCents: integer("counted_cash_cents").notNull(),
+    note: text("note"),
+    closedBy: uuid("closed_by")
+      .notNull()
+      .references(() => users.id),
+    closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("cash_closings_org_date_key").on(t.organizationId, t.date),
+    check("cash_closings_counted", sql`${t.countedCashCents} >= 0`),
+  ],
+);
