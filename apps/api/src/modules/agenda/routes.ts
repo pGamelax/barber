@@ -13,7 +13,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import type { AppDeps } from "../../app.js";
 import { requireActor, requireTenant, type Guards } from "../../auth/guards.js";
-import { createManualAppointment, getAgenda, getSlots, searchCustomers, updateAppointmentStatus } from "./service.js";
+import { createManualAppointment, getAgenda, getSlots, markWhatsappReminded, searchCustomers, updateAppointmentStatus } from "./service.js";
 
 const org = z.object({ orgId: z.string() });
 
@@ -52,6 +52,13 @@ export function agendaRoutes(deps: AppDeps, guards: Guards) {
         await updateAppointmentStatus(deps.db, ctx(req), req.params.id, req.body.status, req.body.reason);
         return reply.status(204).send();
       },
+    );
+
+    // Lembrete enviado pelo WhatsApp (P-34).
+    r.post(
+      "/v1/orgs/:orgId/appointments/:id/whatsapp-reminded",
+      { onRequest: member, schema: { params: z.object({ orgId: z.string(), id: z.uuid() }), response: { 200: z.object({ whatsappRemindedAt: z.string() }) } } },
+      async (req) => markWhatsappReminded(deps.db, ctx(req), req.params.id),
     );
 
     r.get(

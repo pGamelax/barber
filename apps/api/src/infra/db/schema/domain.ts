@@ -321,6 +321,8 @@ export const appointments = pgTable(
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     createdBy: uuid("created_by").references(() => users.id),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** Última vez que a equipe enviou o lembrete pelo WhatsApp (P-34). */
+    whatsappRemindedAt: timestamp("whatsapp_reminded_at", { withTimezone: true }),
     cancelledBy: uuid("cancelled_by").references(() => users.id),
     cancellationReason: text("cancellation_reason"),
     createdAt,

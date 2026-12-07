@@ -1,8 +1,9 @@
 import { APPOINTMENT_STATUS_LABEL, formatBRL } from "@barber/shared";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
-import { dayLabel, useAgenda, useAppointmentStatus } from "@/features/agenda";
+import { dayLabel, todayIn, useAgenda, useAppointmentStatus } from "@/features/agenda";
 import { PaymentSection } from "@/features/Checkout";
+import { useWhatsappReminder } from "@/features/whatsapp";
 import { useOrganization } from "@/features/organizations";
 import { phoneToDisplay } from "@/lib/format";
 import {
@@ -42,6 +43,7 @@ export function AppointmentDetailBody({
   const agenda = useAgenda(orgId, date);
   const org = useOrganization(orgId);
   const staff = org.data?.myRole === "owner" || org.data?.myRole === "manager";
+  const wa = useWhatsappReminder(orgId);
   const status = useAppointmentStatus(orgId);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
@@ -109,6 +111,20 @@ export function AppointmentDetailBody({
                   flexWrap: "wrap",
                 }}
               >
+                {found.a.status === "pending" || found.a.status === "confirmed" ? (
+                  <DarkPill
+                    testID="appt-whatsapp-reminder"
+                    label={found.a.whatsappRemindedAt ? "Lembrar de novo" : "Lembrar pelo WhatsApp"}
+                    onPress={() =>
+                      wa.send(found.a, {
+                        organizationName: org.data?.name ?? "barbearia",
+                        barberName: found.barber.displayName,
+                        date: data,
+                        today: todayIn(org.data?.timezone),
+                      })
+                    }
+                  />
+                ) : null}
                 <DarkPill
                   testID="appt-whatsapp"
                   label="WhatsApp"
@@ -125,6 +141,11 @@ export function AppointmentDetailBody({
                   }
                 />
               </View>
+            ) : null}
+            {found.a.whatsappRemindedAt ? (
+              <Text style={styles.heroEyebrow} testID="appt-reminded">
+                {`Lembrete enviado pelo WhatsApp ${new Date(found.a.whatsappRemindedAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: org.data?.timezone })}`}
+              </Text>
             ) : null}
           </View>
 

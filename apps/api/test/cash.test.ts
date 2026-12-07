@@ -5,7 +5,7 @@
 import type { FastifyInstance } from "fastify";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { localDate } from "../src/modules/scheduling/time.js";
+import { localDate, zonedToInstant } from "../src/modules/scheduling/time.js";
 import { buildTestApp, createOrg, signUp } from "./app-helpers.js";
 import { superuserPool } from "./helpers.js";
 
@@ -47,7 +47,9 @@ async function appt(barberId: string, startsInH: number, status = "confirmed") {
         [orgId, `Pedro ${slot++}`],
       )
     ).rows[0].id;
-  const start = new Date(Date.now() + startsInH * H);
+  // Já começou, mas sempre "hoje" no fuso da barbearia (perto da meia-noite, não cai no dia anterior).
+  const startMs = Date.now() + startsInH * H;
+  const start = new Date(startsInH < 0 ? Math.max(startMs, zonedToInstant(today(), 0, TZ)) : startMs);
   const end = new Date(start.getTime() + 30 * 60_000);
   const { rows } = await su.query(
     `insert into appointments (organization_id, barber_id, customer_id, status, source, starts_at, ends_at, blocked_until, total_price_cents)
@@ -145,7 +147,7 @@ describe("receber", () => {
       await call(
         owner,
         "GET",
-        `/agenda?date=${localDate(Date.now() - 0.2 * H, TZ)}`,
+        `/agenda?date=${today()}`,
       )
     ).json();
     const a = agenda.barbers

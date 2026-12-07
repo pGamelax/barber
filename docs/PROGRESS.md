@@ -7,6 +7,7 @@
 
 | Data | Evento |
 |---|---|
+| 2026-12-07 | Entrega D: WhatsApp com mensagem pronta — tela "Lembretes pelo WhatsApp" (amanhã por padrão, enviados marcados para a equipe) e "Lembrar pelo WhatsApp" no agendamento (P-34) |
 | 2026-12-06 | Fase 5 (gestão do dono, antes do lançamento) planejada: caixa, faturamento e relatórios, comissões, despesas, pacotes/clube, fidelidade. Entrega 1: caixa — receber no detalhe do agendamento (forma, desconto, gorjeta), estorno com motivo, aba Financeiro com o caixa do dia e fechamento (ADR-054) |
 | 2026-12-04 | Fase 0, revisão 1: arquitetura baseada em Supabase |
 | 2026-12-05 | Fase 0, revisão 3: sem Redis (ADR-028), VPS única (ADR-029), SaaS + link próprio antes do marketplace e pagamento presencial no lançamento (ADR-030). Decisões bloqueantes aprovadas. **Fase 0 encerrada** |
@@ -44,6 +45,12 @@
 | 2026-12-05 | Fase 0, revisão 2: Supabase substituído por backend próprio (Fastify, PostgreSQL, Drizzle, Better Auth, Redis, BullMQ, R2, Docker) — ADR-018. Requisitos funcionais, regras e perfis inalterados ([PRODUCT.md](PRODUCT.md) sem mudanças) |
 
 ## Concluído
+
+### Entrega D — WhatsApp com mensagem pronta (P-34)
+- [x] `@barber/shared`: textos prontos (lembrete, confirmação, chamar de volta, aniversário) e link `wa.me`
+- [x] API: marca de lembrete enviado (`POST /appointments/:id/whatsapp-reminded`, auditada) e `whatsappRemindedAt` na agenda; migration
+- [x] Gestão: tela "Lembretes pelo WhatsApp" (dia a dia, contador de enviados); "Lembrar pelo WhatsApp" no detalhe do agendamento
+- [x] Testes: `whatsapp.test.ts` (textos, link, marca, permissões, isolamento); e2e web (abre o WhatsApp com o texto e marca)
 
 ### Fase 5, entrega 1 — Caixa (ADR-054)
 - [x] Banco: `payments` (forma, bruto, desconto, valor, gorjeta, estorno) e `cash_closings`, com RLS forçada e um recebimento válido por agendamento

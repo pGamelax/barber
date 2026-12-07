@@ -37,6 +37,8 @@ export const agendaAppointment = z.object({
   payment: paymentSummary.nullable(),
   /** Quem pediu pode receber agora (concluir e receber, ou receber um concluído sem pagamento). */
   canReceive: z.boolean(),
+  /** Lembrete enviado pelo WhatsApp (P-34). */
+  whatsappRemindedAt: instant.nullable(),
 });
 export type AgendaAppointment = z.infer<typeof agendaAppointment>;
 
