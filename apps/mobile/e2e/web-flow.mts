@@ -490,6 +490,18 @@ try {
   step("financeiro: caixa do dia com o recebimento, por forma; fechar o caixa com o contado");
   await page.screenshot({ path: `${SHOTS}17-caixa-desktop.png`, fullPage: true });
 
+  // Lembretes pelo WhatsApp (P-34): abre a conversa com o texto pronto e marca como enviado.
+  await page.goto(`${WEB}/barbearia/${orgIdNow}/agenda/lembretes?data=${wed}`);
+  await byTestId(page, "wr-Ana Souza");
+  await ctx.route("https://wa.me/**", (r) => r.fulfill({ contentType: "text/html", body: "<p>WhatsApp</p>" }));
+  const [wa] = await Promise.all([page.waitForEvent("popup"), (await byTestId(page, "wr-send-Ana Souza")).click()]);
+  const waUrl = wa.url();
+  await wa.close();
+  if (!waUrl.includes("wa.me/5511977776666") || !decodeURIComponent(waUrl).includes("Oi, Ana! Passando para lembrar")) throw new Error(`link do WhatsApp: ${waUrl}`);
+  await page.waitForFunction(() => document.querySelector('[data-testid="wr-count"]')?.textContent?.startsWith("1 de 1"), null, { timeout: 10_000 });
+  await page.screenshot({ path: `${SHOTS}17b-lembretes-whatsapp.png` });
+  step("lembretes pelo WhatsApp: mensagem pronta e marcado como enviado");
+
   // Fase 3, entrega 3: o dono publica a página e pega o link (ADR-048).
   await tab(page, "mais");
   // Fase 4: assinatura (sem Asaas configurado no e2e: teste grátis e "em breve").

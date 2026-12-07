@@ -357,6 +357,7 @@ export async function getAgenda(
                     : null;
                 })(),
                 canReceive: canReceive(ctx, mine, a, now) && !pays.some((x) => x.appointmentId === a.id),
+                whatsappRemindedAt: a.whatsappRemindedAt?.toISOString() ?? null,
               };
             }),
           };
@@ -593,6 +594,24 @@ export async function createManualAppointment(
       return ap.id;
     },
   );
+}
+
+// ---------------------------------------------------------------- WhatsApp (P-34)
+
+/** Marca o lembrete como enviado pelo WhatsApp (equipe, ou o próprio barbeiro). */
+export async function markWhatsappReminded(db: Database, ctx: Ctx, id: string) {
+  return withDbContext(db, { scope: "tenant", orgId: ctx.orgId, userId: ctx.userId }, async (tx) => {
+    const [a] = await tx.select().from(appointments).where(eq(appointments.id, id));
+    if (!a) throw errors.notFound("Agendamento não encontrado");
+    const mine = await myBarberId(tx, ctx);
+    if (!STAFF.includes(ctx.role) && a.barberId !== mine) throw errors.notFound("Agendamento não encontrado");
+    if (a.status !== "pending" && a.status !== "confirmed")
+      throw new AppError(ErrorCode.INVALID_TRANSITION, 409, "Só para agendamentos pendentes ou confirmados");
+    const at = new Date();
+    await tx.update(appointments).set({ whatsappRemindedAt: at }).where(eq(appointments.id, id));
+    await audit(tx, ctx, "appointment.whatsapp_reminder", id, {});
+    return { whatsappRemindedAt: at.toISOString() };
+  });
 }
 
 // ---------------------------------------------------------------- status

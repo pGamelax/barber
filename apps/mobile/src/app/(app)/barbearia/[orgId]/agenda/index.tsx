@@ -102,6 +102,7 @@ export default function Agenda() {
                 <Text style={{ color: colors.text, fontWeight: "700" }}>{pending}</Text> aguardando
               </Text>
             ) : null}
+            <Button testID="go-reminders" variant="secondary" label="Lembretes WhatsApp" onPress={() => router.push(`/barbearia/${orgId}/agenda/lembretes` as never)} />
             {a?.canCreate ? <Button testID="new-appointment" label="+ Novo agendamento" onPress={() => newAppt(only ?? undefined)} /> : null}
           </View>
         </View>
@@ -158,6 +159,10 @@ export default function Agenda() {
         </Text>
 
         {filters}
+        <Pressable testID="go-reminders" role="link" onPress={() => router.push(`/barbearia/${orgId}/agenda/lembretes` as never)} style={styles.remindersLink}>
+          <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 14 }}>Lembretes de amanhã pelo WhatsApp</Text>
+          <Icon name="chevron" size={16} color={colors.accent} />
+        </Pressable>
 
         {agenda.isError ? <LoadError error={agenda.error} fallback="Não foi possível carregar a agenda." onRetry={() => void agenda.refetch()} /> : null}
         {agenda.isPending ? <Text>Carregando…</Text> : null}
@@ -273,6 +278,7 @@ const styles = StyleSheet.create({
   panel: { width: 360, gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   dayChip: { flex: 1, alignItems: "center", paddingVertical: 6, borderRadius: radius.md, minHeight: 52, justifyContent: "center", gap: 1 },
   dayChipOn: { backgroundColor: colors.cream },
+  remindersLink: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 40 },
   filter: { minHeight: 36, paddingHorizontal: space.md + 2, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.lineStrong, justifyContent: "center" },
   filterOn: { backgroundColor: colors.cream, borderColor: colors.cream },
   columns: { flexDirection: "row", flexWrap: "wrap", gap: space.lg },

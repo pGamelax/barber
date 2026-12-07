@@ -9,3 +9,4 @@ export * from "./customers.js";
 export * from "./push.js";
 export * from "./billing.js";
 export * from "./cash.js";
+export * from "./whatsapp.js";

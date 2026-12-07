@@ -1,0 +1,1 @@
+ALTER TABLE "appointments" ADD COLUMN "whatsapp_reminded_at" timestamp with time zone;
