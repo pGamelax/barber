@@ -8,13 +8,26 @@ import type { Queue } from "pg-boss";
 export const QUEUES = {
   email: {
     name: "email",
-    options: { retryLimit: 6, retryDelay: 30, retryBackoff: true, expireInSeconds: 60 },
+    options: {
+      retryLimit: 6,
+      retryDelay: 30,
+      retryBackoff: true,
+      expireInSeconds: 60,
+    },
+  },
+  /** Lembretes ao cliente (ADR-051): varredura a cada 5 min. */
+  reminders: {
+    name: "reminders",
+    options: { retryLimit: 2, retryDelay: 60, expireInSeconds: 120 },
   },
   maintenance: {
     name: "maintenance",
     options: { retryLimit: 2, retryDelay: 300, expireInSeconds: 600 },
   },
-} as const satisfies Record<string, { name: string; options: Omit<Queue, "name"> }>;
+} as const satisfies Record<
+  string,
+  { name: string; options: Omit<Queue, "name"> }
+>;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES]["name"];
 

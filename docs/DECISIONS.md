@@ -9,6 +9,12 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 
 ## Parte 1 — Decisões arquiteturais
 
+### ADR-051 — Lembretes ao cliente por e-mail (24 h e 2 h antes)
+**Status:** Aprovada (2026-12-06, Fase 4, entrega 1; canais escolhidos pelo responsável: e-mail 24 h e 2 h antes, push depois)
+**Como:** uma varredura do worker a cada 5 min (fila `reminders`, agendada no pg-boss) grava em `appointment_reminders` (chave agendamento + tipo) os lembretes que entraram na janela e, **na mesma transação**, o e-mail no outbox. Sem um job por agendamento: cancelar, remarcar ou mudar status não deixa job órfão, e o worker parado por um tempo só retoma (a janela evita lembrete atrasado demais).
+**Regras:** só horários **confirmados**. 24 h: marcado com mais de 24 h de antecedência e ainda a mais de 3 h. 2 h: marcado com mais de 3 h de antecedência. Assim ninguém recebe lembrete colado à confirmação. Só clientes com conta (e-mail confirmado), como no ADR-049; para os outros a linha é gravada (não reprocessa) sem e-mail. O texto traz o prazo para cancelar pelo app.
+**Segurança:** `appointment_reminders` tem `organization_id`, FK composta para `appointments` e RLS habilitada e forçada; a API (`barber_app`) não tem grant; só o worker (BYPASSRLS, grants mínimos) lê e grava.
+
 ### ADR-049 — E-mails de agendamento para o cliente e QR code do link
 **Status:** Aprovada (2026-12-06, Fase 3, entrega 3b)
 **Quando:** pedido recebido (barbearia confirma na mão), horário confirmado (automático, quando a equipe confirma um pedido ou quando a equipe marca para um cliente com conta), cancelado pela barbearia (com o motivo, se houver) e cancelado pelo próprio cliente. Concluir e falta não geram e-mail; horário que já passou também não.
@@ -267,7 +273,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | ID | Tema | Recomendação | Quando |
 |---|---|---|---|
 | P-10 | Nome e marca definitivos (cores definidas: ADR-037) | Definir nome/logotipo; aprovar direção visual (ARCHITECTURE §15) | 🟡 antes da Fase 7 |
-| P-11 | Planos e limites | Planos iniciais e limites (trial já aprovado: 14 dias) | 🟡 Fase 5 |
+| P-11 | Planos e limites | **Modelo aprovado (2026-12-06): cobrança por profissional** (valor base + valor por profissional ativo). Valores, limites e o que conta como "profissional ativo" ainda a definir | 🟡 valores pendentes |
 | P-19 | Permissões configuráveis | Flags por organização: `managers_can_manage_staff` (**em uso desde a entrega 3, ADR-039**), `barbers_can_manage_own_availability`, `barbers_can_block_time` (entram com os horários) | 🟡 Fase 2 |
 | P-09 | Geocodificação e mapas (**parcial, ADR-047:** ponto pelo GPS do dono; busca por raio pronta) | Proprietário confirma o ponto no mapa; geocodificação Google ou Mapbox por custo | 🟡 Marketplace (ADR-030) |
 | P-21 | Dados de clientes visíveis ao barbeiro | Nome, telefone e observações dos clientes com agendamento com ele | 🟡 Fase 2 |
@@ -278,7 +284,7 @@ Status: **Proposta** · **Aprovada** · **Substituída**.
 | P-06 | Expiração de pendentes de pagamento | 15 minutos (PIX) | 🟡 Fase 4 |
 | P-20 | Agendamento manual fora do horário | Só OWNER/MANAGER com confirmação; sobreposição nunca | 🟡 Fase 4 |
 | P-04 | Cancelamento e estorno | **Cancelamento aprovado (ADR-043):** janela padrão de 2 h, configurável. Estorno (integral dentro da janela) fica para a Fase 5 | 🟡 Fase 5 (estorno) |
-| P-01 | Gateway de pagamento | Avaliar Asaas e Mercado Pago (PIX, cartão, split, recorrência); Pagar.me e Stripe como alternativas | 🟡 Fase 5 |
+| P-01 | Gateway de pagamento | **Aprovado (2026-12-06): Asaas** — assinaturas com cartão, boleto e Pix (inclusive Pix Automático), webhooks, sandbox e nota fiscal automática. Falta criar a conta (sandbox) | ✅ Fase 4 |
 | P-02 | Quem recebe o pagamento do cliente | A barbearia diretamente (subconta/split); validar com contador/jurídico | 🟡 Fase 5 |
 | P-12 | Inadimplência | Carência de 7 dias; depois oculto no marketplace, sem agendamento online, painel somente leitura; dados preservados | 🟡 Fase 5 |
 | P-18 | Preço/duração por profissional | Pós-MVP | Pós-MVP |

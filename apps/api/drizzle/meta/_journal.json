@@ -113,6 +113,20 @@
       "when": 1796587145451,
       "tag": "0015_org_location",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796604431244,
+      "tag": "0016_appointment_reminders",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796604431816,
+      "tag": "0017_appointment_reminders_security",
+      "breakpoints": true
     }
   ]
 }

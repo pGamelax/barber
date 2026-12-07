@@ -30,6 +30,9 @@ const appointment = z.object({
   phone: z.string().nullable(),
   cancelUntil: z.string().nullable(),
 });
+const appointmentReminder = appointment.extend({
+  hoursBefore: z.union([z.literal(24), z.literal(2)]),
+});
 const appointmentCancelled = appointment.extend({
   by: z.enum(["customer", "barbershop"]),
   reason: z.string().nullable(),
@@ -50,6 +53,11 @@ export const emailJobSchema = z.discriminatedUnion("template", [
     template: z.literal("appointment_cancelled"),
     to: z.email(),
     data: appointmentCancelled,
+  }),
+  z.object({
+    template: z.literal("appointment_reminder"),
+    to: z.email(),
+    data: appointmentReminder,
   }),
   z.object({
     template: z.literal("team_invite"),
@@ -167,6 +175,33 @@ export function renderEmail(
             `<p style="margin:0 0 16px;line-height:1.5">${cancel}</p>`,
         ),
         text: `Olá, ${firstName}!\n\n${confirmed ? `Seu horário na ${d.organizationName} está confirmado.` : `A ${d.organizationName} recebeu seu pedido e vai confirmar em breve.`}\n\n${apptText(d)}\n\n${d.cancelUntil ? `Você pode cancelar pelo app até ${d.cancelUntil}.` : "Se precisar cancelar, fale com a barbearia."}\n\nMeus horários: ${url}`,
+      };
+    }
+    case "appointment_reminder": {
+      const d = job.data;
+      const soon = d.hoursBefore === 2;
+      const subject = soon
+        ? `Daqui a 2 horas: ${d.organizationName}, ${d.when}`
+        : `Lembrete: ${d.organizationName}, ${d.when}`;
+      const intro = soon
+        ? `Seu horário na <strong>${escapeHtml(d.organizationName)}</strong> é daqui a cerca de 2 horas.`
+        : `Passando para lembrar do seu horário na <strong>${escapeHtml(d.organizationName)}</strong>.`;
+      const cancel = d.cancelUntil
+        ? `Não vai conseguir ir? Cancele pelo app até ${escapeHtml(d.cancelUntil)} para liberar o horário.`
+        : "Não vai conseguir ir? Avise a barbearia.";
+      const url = `${client}/horarios`;
+      return {
+        to: job.to,
+        subject,
+        html: layout(
+          appName,
+          soon ? "Daqui a pouco" : "Lembrete do seu horário",
+          [`Olá, ${escapeHtml(firstName)}!`, intro],
+          { label: "Ver meus horários", url },
+          apptTable(d) +
+            `<p style="margin:0 0 16px;line-height:1.5">${cancel}</p>`,
+        ),
+        text: `Olá, ${firstName}!\n\n${soon ? `Seu horário na ${d.organizationName} é daqui a cerca de 2 horas.` : `Lembrete do seu horário na ${d.organizationName}.`}\n\n${apptText(d)}\n\n${d.cancelUntil ? `Não vai conseguir ir? Cancele pelo app até ${d.cancelUntil}.` : "Não vai conseguir ir? Avise a barbearia."}\n\nMeus horários: ${url}`,
       };
     }
     case "appointment_cancelled": {

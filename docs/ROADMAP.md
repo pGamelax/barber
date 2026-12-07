@@ -123,7 +123,17 @@ Antes do marketplace, a barbearia usa o produto com os próprios clientes (link 
 
 ---
 
-## FASE 4 — Marketplace e lembretes (antes: Fase 3)
+## FASE 4 — Assinatura SaaS + avisos e lembretes [rev. 3, planejada em 2026-12-06]
+Decisões: e-mail 24 h e 2 h antes, push no celular; cobrança por profissional (P-11); gateway Asaas (P-01). Entregas:
+1. **Lembretes por e-mail** ao cliente, 24 h e 2 h antes (ADR-051)
+2. **Push no celular:** cliente (lembrete, confirmação, cancelamento) e barbearia (agendamento novo, cancelado pelo cliente); tokens, envio pela fila, preferências. Precisa do projeto no EAS (conta Expo)
+3. **Assinatura pelo Asaas:** valor base + por profissional ativo, fim do teste grátis, cobrança recorrente (cartão, boleto, Pix/Pix Automático), webhooks idempotentes, carência e bloqueio (P-12), tela "Assinatura" para o dono (venda pela web, fora do app iOS: P-03)
+
+**Aceite:** lembrete único por agendamento e tipo, nada para cancelado/pendente; push com token inválido desativado; webhook com assinatura inválida rejeitado, reentrega sem efeito duplicado, eventos fora de ordem não regridem o estado; inadimplente perde o agendamento online conforme P-12 sem perda de dados; testes no sandbox do Asaas.
+
+---
+
+## Marketplace e lembretes (revisão 2, agora pós-lançamento: Fase 7)
 - `/v1/public/organizations` (texto, distância PostGIS, avaliação, serviços), paginação por cursor; localização no mapa (P-09)
 - App do cliente publicado nas lojas; deep links/universal links; perfis públicos de profissionais; imagens via CDN do R2
 - Remarcação; jobs: expiração de pendentes, lembretes, reconciliação
